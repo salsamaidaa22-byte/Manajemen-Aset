@@ -23,8 +23,8 @@ import {
   type FullExportBundle,
 } from '../lib/excelExport';
 import {
-  downloadGasFile,
-  GAS_BACKEND_CODE,
+  downloadTextFile,
+  GAS_WEBAPP_FILES,
   pushToGoogleSheets,
   testGasConnection,
   type GasSyncPayload,
@@ -271,6 +271,9 @@ export function GasIntegrationView({
   const [pushing, setPushing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string>('');
+  const [activeFileId, setActiveFileId] = useState<string>(GAS_WEBAPP_FILES[0].id);
+
+  const activeFile = GAS_WEBAPP_FILES.find((f) => f.id === activeFileId) || GAS_WEBAPP_FILES[0];
 
   async function handleTest() {
     setTesting(true);
@@ -322,9 +325,9 @@ export function GasIntegrationView({
   }
 
   async function copyCode() {
-    await navigator.clipboard.writeText(GAS_BACKEND_CODE);
+    await navigator.clipboard.writeText(activeFile.code);
     setCopied(true);
-    onToast('ok', 'Kode Code.gs disalin ke clipboard.');
+    onToast('ok', `Kode ${activeFile.fileName} disalin ke clipboard.`);
     window.setTimeout(() => setCopied(false), 2000);
   }
 
@@ -387,12 +390,16 @@ export function GasIntegrationView({
         )}
       </div>
 
-      {/* Code.gs viewer */}
+      {/* 5-file GAS Web App Bundle viewer */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Backend Logic — google-apps-script/Code.gs</h3>
-            <p className="text-xs text-slate-500">Salin atau unduh lalu tempel di Ekstensi → Apps Script pada Google Sheets baru.</p>
+            <h3 className="text-sm font-semibold text-slate-900">
+              5 File Google Apps Script (Siap Copy-Paste)
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Buat 5 file di editor Apps Script dengan nama persis seperti tab di bawah (tanpa ekstensi).
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -401,20 +408,54 @@ export function GasIntegrationView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? 'Tersalin' : 'Salin kode'}
+              {copied ? 'Tersalin' : `Salin ${activeFile.fileName}`}
             </button>
             <button
               type="button"
-              onClick={downloadGasFile}
+              onClick={() => downloadTextFile(activeFile.fileName, activeFile.code)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Unduh Code.gs
+              Unduh {activeFile.fileName}
             </button>
           </div>
         </div>
-        <pre className="p-4 bg-slate-950 text-slate-200 text-xs font-mono overflow-x-auto max-h-[380px] leading-relaxed">
-          {GAS_BACKEND_CODE}
+
+        {/* 5 file tabs */}
+        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-1.5">
+          {GAS_WEBAPP_FILES.map((f) => {
+            const selected = f.id === activeFile.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  setActiveFileId(f.id);
+                  setCopied(false);
+                }}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
+                  selected
+                    ? 'bg-[#0E4D57] text-white border-[#0E4D57]'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <span className="font-mono">{f.fileName}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="px-5 py-2.5 bg-[#E6F0F2]/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-800">
+            <strong>{activeFile.title}</strong> — {activeFile.description}
+          </span>
+          <span className="font-mono text-[11px] text-[#0E4D57]">
+            Buat {activeFile.gasType}: <strong>{activeFile.gasName}</strong>
+          </span>
+        </div>
+
+        <pre className="p-4 bg-slate-950 text-slate-200 text-xs font-mono overflow-x-auto max-h-[420px] leading-relaxed">
+          {activeFile.code}
         </pre>
       </div>
     </div>

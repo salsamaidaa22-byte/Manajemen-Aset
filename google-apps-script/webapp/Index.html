@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0E4D57" />
+  <title>Inventaris.Aset — 8 Depo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar no-print" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">AST</div>
+        <div>
+          <div class="brand-title">Inventaris.Aset</div>
+          <div class="brand-sub">8 Depo · GAS Edition</div>
+        </div>
+        <button class="btn-icon mobile-close" onclick="toggleSidebar(false)">✕</button>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">Dashboard</button>
+        <button class="nav-item" data-view="assets" onclick="switchView('assets')">Data aset</button>
+        <button class="nav-item" data-view="loans" onclick="switchView('loans')">Peminjaman</button>
+        <button class="nav-item" data-view="maintenance" onclick="switchView('maintenance')">Perawatan</button>
+        <button class="nav-item" data-view="opname" onclick="switchView('opname')">Opname aset</button>
+        <div class="nav-group">Operasional</div>
+        <button class="nav-item" data-view="transfers" onclick="switchView('transfers')">Mutasi & transfer</button>
+        <button class="nav-item" data-view="damages" onclick="switchView('damages')">Kerusakan</button>
+        <button class="nav-item" data-view="losses" onclick="switchView('losses')">Kehilangan</button>
+        <button class="nav-item" data-view="disposals" onclick="switchView('disposals')">Penghapusan</button>
+        <div class="nav-group">Master & Sistem</div>
+        <button class="nav-item" data-view="depots" onclick="switchView('depots')">Master 8 depo</button>
+        <button class="nav-item" data-view="activity" onclick="switchView('activity')">Riwayat aktivitas</button>
+        <button class="nav-item" data-view="settings" onclick="switchView('settings')">Pengaturan & QR</button>
+      </nav>
+    </aside>
+
+    <!-- Main -->
+    <div class="main-col">
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <button class="btn-outline mobile-open" onclick="toggleSidebar(true)">☰</button>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn-outline" onclick="loadData()">Segarkan</button>
+          <button class="btn-primary" onclick="openAssetModal()">+ Tambah aset</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Dynamic view container -->
+        <div id="viewRoot" class="no-print">
+          <div class="empty-card">Memuat database Google Sheets...</div>
+        </div>
+
+        <!-- Thermal Print Area (only visible when printing) -->
+        <div id="printArea" class="print-only"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Tambah / Edit Aset -->
+  <div id="assetModal" class="modal-backdrop no-print hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3 id="assetModalTitle">Tambah Aset Baru</h3>
+        <button class="btn-close" onclick="closeModal('assetModal')">✕</button>
+      </div>
+      <form id="assetForm" class="modal-body" onsubmit="submitAssetForm(event)">
+        <input type="hidden" id="ast_id" />
+        <div class="photo-row">
+          <div class="photo-preview" id="ast_photoPreview">Belum ada foto</div>
+          <div class="photo-actions">
+            <label class="btn-primary btn-sm" style="cursor:pointer;">
+              Ambil Foto (Kamera)
+              <input type="file" accept="image/*" capture="environment" hidden onchange="handlePhotoPick(event)" />
+            </label>
+            <label class="btn-outline btn-sm" style="cursor:pointer;">
+              Unggah Gambar
+              <input type="file" accept="image/*" hidden onchange="handlePhotoPick(event)" />
+            </label>
+            <button type="button" class="btn-outline btn-sm" onclick="clearPhoto()">Hapus Foto</button>
+            <small class="muted">Foto otomatis dikompres agar ringan.</small>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <label class="field">Kode Aset<input id="ast_code" required placeholder="AST-AC-001" /></label>
+          <label class="field span-2">Nama Aset<input id="ast_name" required placeholder="AC Split Inverter 2 PK" /></label>
+        </div>
+        <div class="grid-3">
+          <label class="field">Kategori
+            <select id="ast_category">
+              <option>AC</option><option>Kendaraan</option><option>Elektronik</option><option>Alat Gudang</option><option>Furnitur</option>
+            </select>
+          </label>
+          <label class="field">Merek / Model<input id="ast_brand" placeholder="Daikin FTKC50" /></label>
+          <label class="field">No. Seri / Plat<input id="ast_serial" placeholder="DKN-24-88211" /></label>
+        </div>
+        <div class="grid-3">
+          <label class="field">Lokasi Depo<select id="ast_depot" required></select></label>
+          <label class="field">Ruangan / Zona<input id="ast_room" placeholder="Kantor Lt. 2" /></label>
+          <label class="field">PIC / Penanggung Jawab<input id="ast_pic" placeholder="Nama PJ" /></label>
+        </div>
+        <div class="grid-4">
+          <label class="field">Jumlah<input id="ast_qty" type="number" min="1" value="1" required /></label>
+          <label class="field">Satuan<input id="ast_unit" value="Unit" required /></label>
+          <label class="field">Kondisi
+            <select id="ast_condition"><option>Baik</option><option>Perlu Servis</option><option>Rusak Ringan</option><option>Rusak Berat</option></select>
+          </label>
+          <label class="field">Status
+            <select id="ast_status"><option>Aktif</option><option>Dalam Transfer</option><option>Perbaikan</option><option>Nonaktif</option></select>
+          </label>
+        </div>
+        <div class="grid-4">
+          <label class="field">Tanggal Beli<input id="ast_pdate" type="date" /></label>
+          <label class="field">Harga Beli (Rp)<input id="ast_value" type="number" min="0" value="0" /></label>
+          <label class="field">Umur (thn)<input id="ast_life" type="number" min="1" value="5" /></label>
+          <label class="field">Nilai Sisa (Rp)<input id="ast_salvage" type="number" min="0" value="0" /></label>
+        </div>
+        <label class="field">Catatan<textarea id="ast_notes" rows="2"></textarea></label>
+
+        <div class="modal-foot">
+          <button type="button" class="btn-outline" onclick="closeModal('assetModal')">Batal</button>
+          <button type="submit" class="btn-primary">Simpan Aset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: + Jadwalkan Perawatan -->
+  <div id="maintModal" class="modal-backdrop no-print hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>+ Jadwalkan Perawatan</h3>
+        <button class="btn-close" onclick="closeModal('maintModal')">✕</button>
+      </div>
+      <form class="modal-body" onsubmit="submitMaintForm(event)">
+        <label class="field">Pilih Aset<select id="mnt_asset" required></select></label>
+        <div class="grid-2">
+          <label class="field">Jenis Pekerjaan
+            <select id="mnt_type"><option>Cuci AC</option><option>Servis Rutin</option><option>Perbaikan</option><option>Pajak & STNK</option><option>Inspeksi</option></select>
+          </label>
+          <label class="field">Status
+            <select id="mnt_status"><option>Terjadwal</option><option>Proses</option><option>Selesai</option></select>
+          </label>
+        </div>
+        <label class="field">
+          Tanggal Jadwal
+          <div class="shortcut-row">
+            <button type="button" class="chip-btn" onclick="setDateShortcut('mnt_date', 1)">Besok</button>
+            <button type="button" class="chip-btn" onclick="setDateShortcut('mnt_date', 7)">+7 hr</button>
+            <button type="button" class="chip-btn" onclick="setDateShortcut('mnt_date', 30)">+1 bln</button>
+            <button type="button" class="chip-btn" onclick="setDateShortcut('mnt_date', 90)">+3 bln</button>
+          </div>
+          <input id="mnt_date" type="date" required />
+        </label>
+        <div class="grid-2">
+          <label class="field">Vendor / Teknisi<input id="mnt_vendor" placeholder="Nama bengkel" /></label>
+          <label class="field">Estimasi Biaya (Rp)<input id="mnt_cost" type="number" min="0" value="0" /></label>
+        </div>
+        <label class="field">Catatan<textarea id="mnt_notes" rows="2"></textarea></label>
+        <div class="modal-foot">
+          <button type="button" class="btn-outline" onclick="closeModal('maintModal')">Batal</button>
+          <button type="submit" class="btn-primary">Simpan Jadwal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Detail Aset & Penyusutan -->
+  <div id="detailModal" class="modal-backdrop no-print hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <div id="dtl_code" class="mono accent-text"></div>
+          <h3 id="dtl_name">Detail Aset</h3>
+        </div>
+        <button class="btn-close" onclick="closeModal('detailModal')">✕</button>
+      </div>
+      <div id="detailBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast no-print hidden"></div>
+
+  <?!= include('JavaScript'); ?>
+</body>
+</html>

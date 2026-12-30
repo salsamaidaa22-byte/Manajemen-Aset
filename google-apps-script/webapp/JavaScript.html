@@ -1,0 +1,453 @@
+<script>
+  /* =========================================================================
+   * FILE 5: JavaScript.html — Frontend State, Kamera, Penyusutan & Interaksi
+   * ========================================================================= */
+  const STATE = {
+    view: 'dashboard',
+    db: {
+      Depo: [], Aset: [], Peminjaman: [], Perawatan: [],
+      Mutasi: [], Opname: [], Kerusakan: [], Kehilangan: [],
+      Penghapusan: [], Aktivitas: [], Pengaturan: []
+    },
+    filterQuery: '',
+    filterDepot: 'all',
+    filterMaint: 'all',
+    tempPhoto: ''
+  };
+
+  const TITLES = {
+    dashboard: 'Dashboard',
+    assets: 'Data Aset & Inventaris',
+    loans: 'Peminjaman Aset',
+    maintenance: 'Perawatan & Jadwal Servis',
+    opname: 'Opname Aset Fisik',
+    transfers: 'Mutasi & Transfer 8 Depo',
+    damages: 'Laporan Kerusakan',
+    losses: 'Laporan Kehilangan',
+    disposals: 'Penghapusan Aset',
+    depots: 'Master 8 Depo',
+    activity: 'Riwayat Aktivitas',
+    settings: 'Pengaturan & Label QR'
+  };
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function rp(num) {
+    return 'Rp ' + Math.round(Number(num) || 0).toLocaleString('id-ID');
+  }
+  function depotName(id) {
+    const d = STATE.db.Depo.find(x => x.id === id);
+    return d ? d.name : (id || '—');
+  }
+  function calcDep(cost, pdate, lifeYears, salvage) {
+    const c = Math.max(0, Number(cost) || 0);
+    const y = Math.max(1, Number(lifeYears) || 5);
+    const s = Math.max(0, Math.min(c, Number(salvage) || 0));
+    const totalM = y * 12;
+    let elapsed = 0;
+    if (pdate) {
+      const d = new Date(pdate + 'T00:00:00');
+      const now = new Date();
+      if (!isNaN(d.getTime())) {
+        elapsed = Math.max(0, (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth()));
+      }
+    }
+    const capped = Math.min(totalM, elapsed);
+    const monthly = (c - s) / totalM;
+    const book = Math.max(s, Math.round(c - monthly * capped));
+    const pct = c > 0 ? Math.round((book / c) * 100) : 0;
+    return { book, pct, monthly: Math.round(monthly), elapsed, totalM };
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(window.__t);
+    window.__t = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+  function toggleSidebar(open) {
+    document.getElementById('sidebar').classList.toggle('open', open);
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+  }
+  function setDateShortcut(inputId, days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    document.getElementById(inputId).value = d.toISOString().slice(0, 10);
+  }
+
+  /* ================== DATA LOADING (google.script.run) ================== */
+  function loadData() {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(data => {
+          STATE.db = Object.assign(STATE.db, data || {});
+          render();
+          toast('Database diperbarui.');
+        })
+        .withFailureHandler(err => toast('Gagal memuat: ' + (err.message || err)))
+        .getAllData();
+    } else {
+      render();
+    }
+  }
+
+  function callServer(fnName, args, okMsg) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      const runner = google.script.run
+        .withSuccessHandler(data => {
+          if (data) STATE.db = Object.assign(STATE.db, data);
+          render();
+          if (okMsg) toast(okMsg);
+        })
+        .withFailureHandler(err => toast('Error: ' + (err.message || err)));
+      runner[fnName].apply(runner, args);
+    } else {
+      toast('Mode pratinjau lokal: jalankan di Google Apps Script Web App.');
+    }
+  }
+
+  function switchView(view) {
+    STATE.view = view;
+    toggleSidebar(false);
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.view === view);
+    });
+    document.getElementById('pageTitle').textContent = TITLES[view] || view;
+    render();
+  }
+
+  /* ================== RENDER ROUTER ================== */
+  function render() {
+    const root = document.getElementById('viewRoot');
+    if (STATE.view === 'dashboard') root.innerHTML = viewDashboard();
+    else if (STATE.view === 'assets') root.innerHTML = viewAssets();
+    else if (STATE.view === 'maintenance') root.innerHTML = viewMaintenance();
+    else if (STATE.view === 'depots') root.innerHTML = viewSimpleTable('Depo', ['code', 'name', 'city', 'managerName', 'capacityTarget'], ['Kode', 'Nama Depo', 'Kota', 'PJ', 'Kapasitas']);
+    else if (STATE.view === 'loans') root.innerHTML = viewSimpleTable('Peminjaman', ['assetCode', 'assetName', 'borrowerName', 'borrowDate', 'dueDate', 'status'], ['Kode', 'Aset', 'Peminjam', 'Pinjam', 'Tempo', 'Status']);
+    else if (STATE.view === 'transfers') root.innerHTML = viewSimpleTable('Mutasi', ['transferCode', 'assetName', 'quantity', 'fromDepotId', 'toDepotId', 'status'], ['Kode', 'Aset', 'Jumlah', 'Asal', 'Tujuan', 'Status']);
+    else if (STATE.view === 'opname') root.innerHTML = viewSimpleTable('Opname', ['sessionDate', 'auditorName', 'totalChecked', 'foundCount', 'missingCount'], ['Tanggal', 'Petugas', 'Dicek', 'Ada', 'Hilang']);
+    else if (STATE.view === 'damages') root.innerHTML = viewSimpleTable('Kerusakan', ['reportDate', 'assetCode', 'assetName', 'severity', 'status'], ['Tanggal', 'Kode', 'Aset', 'Tingkat', 'Status']);
+    else if (STATE.view === 'losses') root.innerHTML = viewSimpleTable('Kehilangan', ['reportDate', 'assetCode', 'assetName', 'source', 'lastLocation', 'status'], ['Tanggal', 'Kode', 'Aset', 'Sumber', 'Lokasi', 'Status']);
+    else if (STATE.view === 'disposals') root.innerHTML = viewSimpleTable('Penghapusan', ['requestDate', 'assetCode', 'assetName', 'bookValueAtRequest', 'status'], ['Tanggal', 'Kode', 'Aset', 'Nilai Buku', 'Status']);
+    else if (STATE.view === 'activity') root.innerHTML = viewSimpleTable('Aktivitas', ['timestamp', 'actor', 'module', 'action', 'detail'], ['Waktu', 'Pengguna', 'Modul', 'Aksi', 'Detail']);
+    else if (STATE.view === 'settings') root.innerHTML = viewSettings();
+  }
+
+  function viewDashboard() {
+    const assets = STATE.db.Aset;
+    const totalCost = assets.reduce((s, a) => s + (Number(a.purchaseValue) || 0), 0);
+    const totalBook = assets.reduce((s, a) => s + calcDep(a.purchaseValue, a.purchaseDate, a.usefulLifeYears, a.salvageValue).book, 0);
+    const openMaint = STATE.db.Perawatan.filter(m => m.status !== 'Selesai').length;
+    const openLoans = STATE.db.Peminjaman.filter(l => l.status === 'Dipinjam').length;
+
+    return `
+      <div class="quick-bar">
+        <button class="btn-primary" onclick="openAssetModal()">+ Tambah aset</button>
+        <button class="btn-outline" onclick="openMaintModal()">+ Jadwalkan perawatan</button>
+        <button class="btn-outline" onclick="printBulkLabels()">Cetak Label QR Thermal</button>
+        <button class="btn-outline" onclick="switchView('assets')">Lihat semua aset</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-box"><div class="kpi-label">Total aset</div><div class="kpi-val">${assets.length}</div><div class="kpi-sub">${STATE.db.Depo.length} lokasi depo</div></div>
+        <div class="kpi-box"><div class="kpi-label">Nilai buku saat ini</div><div class="kpi-val" style="font-size:18px;">${rp(totalBook)}</div><div class="kpi-sub">Perolehan ${rp(totalCost)}</div></div>
+        <div class="kpi-box"><div class="kpi-label">Sedang dipinjam</div><div class="kpi-val">${openLoans}</div><div class="kpi-sub">Tab Peminjaman</div></div>
+        <div class="kpi-box"><div class="kpi-label">Perawatan aktif</div><div class="kpi-val">${openMaint}</div><div class="kpi-sub">Jadwal & proses</div></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:14px;margin-bottom:10px;">Aset Terbaru</h3>
+        ${assets.length ? `<div class="table-wrap"><table><thead><tr><th>Kode</th><th>Nama</th><th>Kategori</th><th>Depo</th><th class="text-right">Nilai Buku</th></tr></thead><tbody>
+          ${assets.slice(0, 8).map(a => `<tr class="click-row" onclick="openDetail('${esc(a.id)}')">
+            <td class="mono">${esc(a.assetCode)}</td><td>${esc(a.name)}</td><td>${esc(a.category)}</td><td>${esc(depotName(a.depotId))}</td>
+            <td class="text-right mono">${rp(calcDep(a.purchaseValue, a.purchaseDate, a.usefulLifeYears, a.salvageValue).book)}</td>
+          </tr>`).join('')}
+        </tbody></table></div>` : `<div class="empty-card">Belum ada data. Klik <strong>+ Tambah aset</strong> atau jalankan <code>seedSampleData()</code> di editor Apps Script.</div>`}
+      </div>`;
+  }
+
+  function viewAssets() {
+    const q = STATE.filterQuery.toLowerCase();
+    const list = STATE.db.Aset.filter(a => {
+      if (STATE.filterDepot !== 'all' && a.depotId !== STATE.filterDepot) return false;
+      if (!q) return true;
+      return (a.assetCode + ' ' + a.name + ' ' + (a.serialOrPlate || '')).toLowerCase().includes(q);
+    });
+    return `
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input style="max-width:260px" placeholder="Cari kode / nama / SN..." value="${esc(STATE.filterQuery)}" oninput="STATE.filterQuery=this.value;render()" />
+          <select style="max-width:200px" onchange="STATE.filterDepot=this.value;render()">
+            <option value="all">Semua Depo (${STATE.db.Depo.length})</option>
+            ${STATE.db.Depo.map(d => `<option value="${esc(d.id)}" ${STATE.filterDepot===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-outline" onclick="printBulkLabels()">Cetak Label (${list.length})</button>
+          <button class="btn-primary" onclick="openAssetModal()">+ Tambah aset</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Aset</th><th>Kategori</th><th>Depo</th><th>Kondisi</th><th class="text-right">Nilai Buku</th><th class="text-right">Aksi</th></tr></thead>
+        <tbody>
+          ${list.length ? list.map(a => {
+            const dep = calcDep(a.purchaseValue, a.purchaseDate, a.usefulLifeYears, a.salvageValue);
+            return `<tr class="click-row" onclick="openDetail('${esc(a.id)}')">
+              <td><div class="asset-cell">
+                ${a.photoUrl ? `<img class="thumb" src="${esc(a.photoUrl)}" />` : `<div class="thumb"></div>`}
+                <div><div style="font-weight:600">${esc(a.name)}</div><div class="mono muted">${esc(a.assetCode)}</div></div>
+              </div></td>
+              <td>${esc(a.category)}</td>
+              <td>${esc(depotName(a.depotId))}</td>
+              <td>${esc(a.condition)} · ${esc(a.status)}</td>
+              <td class="text-right mono">${rp(dep.book)}<div class="muted">${dep.pct}%</div></td>
+              <td class="text-right" onclick="event.stopPropagation()">
+                <button class="btn-outline btn-sm" onclick="printSingleLabel('${esc(a.id)}')">QR</button>
+                <button class="btn-outline btn-sm" onclick="openAssetModal('${esc(a.id)}')">Edit</button>
+              </td>
+            </tr>`;
+          }).join('') : `<tr><td colspan="6" class="empty-card">Tidak ada aset ditemukan.</td></tr>`}
+        </tbody>
+      </table></div>`;
+  }
+
+  function viewMaintenance() {
+    const list = STATE.db.Perawatan.filter(m => STATE.filterMaint === 'all' || m.status === STATE.filterMaint);
+    return `
+      <div class="toolbar">
+        <div class="toolbar-left">
+          ${['all', 'Terjadwal', 'Proses', 'Selesai'].map(st =>
+            `<button class="${STATE.filterMaint===st?'btn-primary':'btn-outline'} btn-sm" onclick="STATE.filterMaint='${st}';render()">${st==='all'?'Semua':st}</button>`
+          ).join('')}
+        </div>
+        <button class="btn-primary" onclick="openMaintModal()">+ Jadwalkan</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Aset</th><th>Jenis</th><th>Tanggal</th><th>Vendor</th><th class="text-right">Biaya</th><th>Status</th></tr></thead>
+        <tbody>
+          ${list.length ? list.map(m => `<tr>
+            <td><strong>${esc(m.assetName)}</strong><div class="mono muted">${esc(m.assetCode)}</div></td>
+            <td>${esc(m.serviceType)}</td>
+            <td class="mono">${esc(m.scheduledDate)}</td>
+            <td>${esc(m.vendor || '—')}</td>
+            <td class="text-right mono">${rp(m.estimatedCost)}</td>
+            <td>${esc(m.status)}</td>
+          </tr>`).join('') : `<tr><td colspan="6" class="empty-card">Belum ada jadwal perawatan. Klik <strong>+ Jadwalkan</strong>.</td></tr>`}
+        </tbody>
+      </table></div>`;
+  }
+
+  function viewSimpleTable(tableName, keys, labels) {
+    const rows = STATE.db[tableName] || [];
+    return `<div class="table-wrap"><table>
+      <thead><tr>${labels.map(l => `<th>${esc(l)}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${rows.length ? rows.map(r => `<tr>${keys.map(k => `<td>${esc(k.includes('DepotId') ? depotName(r[k]) : r[k])}</td>`).join('')}</tr>`).join('')
+          : `<tr><td colspan="${keys.length}" class="empty-card">Belum ada data di tab ${esc(tableName)}.</td></tr>`}
+      </tbody>
+    </table></div>`;
+  }
+
+  function viewSettings() {
+    return `
+      <div class="card" style="max-width:640px;">
+        <h3 style="font-size:15px;margin-bottom:8px;">Pengaturan Aplikasi & Printer Thermal</h3>
+        <p class="muted" style="margin-bottom:14px;">Label QR otomatis dioptimalkan untuk stiker thermal 50mm × 30mm (printer Bluetooth / USB).</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="printBulkLabels()">Uji Cetak Label Thermal</button>
+          <button class="btn-outline" onclick="loadData()">Muat ulang dari Sheets</button>
+        </div>
+      </div>`;
+  }
+
+  /* ================== MODALS & FOTO KOMPRESI ================== */
+  function fillDepotSelect(elId, selected) {
+    const el = document.getElementById(elId);
+    el.innerHTML = STATE.db.Depo.map(d => `<option value="${esc(d.id)}" ${d.id===selected?'selected':''}>${esc(d.name)}</option>`).join('');
+  }
+  function fillAssetSelect(elId, selected) {
+    const el = document.getElementById(elId);
+    el.innerHTML = STATE.db.Aset.map(a => `<option value="${esc(a.id)}" ${a.id===selected?'selected':''}>${esc(a.assetCode)} — ${esc(a.name)}</option>`).join('');
+  }
+
+  function openAssetModal(id) {
+    const a = id ? STATE.db.Aset.find(x => x.id === id) : null;
+    document.getElementById('assetModalTitle').textContent = a ? 'Ubah Data Aset' : 'Tambah Aset Baru';
+    document.getElementById('ast_id').value = a ? a.id : '';
+    document.getElementById('ast_code').value = a ? a.assetCode : 'AST-' + String(Date.now()).slice(-4);
+    document.getElementById('ast_name').value = a ? a.name : '';
+    document.getElementById('ast_category').value = a ? a.category : 'AC';
+    document.getElementById('ast_brand').value = a ? a.brandModel : '';
+    document.getElementById('ast_serial').value = a ? a.serialOrPlate : '';
+    fillDepotSelect('ast_depot', a ? a.depotId : (STATE.db.Depo[0]?.id || ''));
+    document.getElementById('ast_room').value = a ? a.roomOrZone : '';
+    document.getElementById('ast_pic').value = a ? a.picName : '';
+    document.getElementById('ast_qty').value = a ? a.quantity : 1;
+    document.getElementById('ast_unit').value = a ? a.unit : 'Unit';
+    document.getElementById('ast_condition').value = a ? a.condition : 'Baik';
+    document.getElementById('ast_status').value = a ? a.status : 'Aktif';
+    document.getElementById('ast_pdate').value = a ? a.purchaseDate : new Date().toISOString().slice(0, 10);
+    document.getElementById('ast_value').value = a ? a.purchaseValue : 0;
+    document.getElementById('ast_life').value = a ? (a.usefulLifeYears || 5) : 5;
+    document.getElementById('ast_salvage').value = a ? (a.salvageValue || 0) : 0;
+    document.getElementById('ast_notes').value = a ? (a.notes || '') : '';
+    STATE.tempPhoto = a ? (a.photoUrl || '') : '';
+    renderPhotoPreview();
+    document.getElementById('assetModal').classList.remove('hidden');
+  }
+
+  function renderPhotoPreview() {
+    const box = document.getElementById('ast_photoPreview');
+    box.innerHTML = STATE.tempPhoto ? `<img src="${esc(STATE.tempPhoto)}" />` : 'Belum ada foto';
+  }
+  function clearPhoto() { STATE.tempPhoto = ''; renderPhotoPreview(); }
+  function handlePhotoPick(evt) {
+    const file = evt.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        // Kompres max 400px agar aman di batas karakter sel Google Sheets (50.000 chars)
+        const scale = Math.min(1, 400 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        STATE.tempPhoto = c.toDataURL('image/jpeg', 0.65);
+        renderPhotoPreview();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submitAssetForm(e) {
+    e.preventDefault();
+    const cost = Number(document.getElementById('ast_value').value) || 0;
+    const pdate = document.getElementById('ast_pdate').value;
+    const life = Number(document.getElementById('ast_life').value) || 5;
+    const salvage = Number(document.getElementById('ast_salvage').value) || 0;
+    const record = {
+      id: document.getElementById('ast_id').value || undefined,
+      assetCode: document.getElementById('ast_code').value.trim().toUpperCase(),
+      name: document.getElementById('ast_name').value.trim(),
+      category: document.getElementById('ast_category').value,
+      brandModel: document.getElementById('ast_brand').value.trim(),
+      serialOrPlate: document.getElementById('ast_serial').value.trim(),
+      depotId: document.getElementById('ast_depot').value,
+      roomOrZone: document.getElementById('ast_room').value.trim(),
+      picName: document.getElementById('ast_pic').value.trim(),
+      quantity: Number(document.getElementById('ast_qty').value) || 1,
+      unit: document.getElementById('ast_unit').value.trim(),
+      condition: document.getElementById('ast_condition').value,
+      status: document.getElementById('ast_status').value,
+      purchaseDate: pdate,
+      purchaseValue: cost,
+      usefulLifeYears: life,
+      salvageValue: salvage,
+      bookValue: calcDep(cost, pdate, life, salvage).book,
+      warrantyUntil: '',
+      nextServiceDate: '',
+      notes: document.getElementById('ast_notes').value.trim(),
+      photoUrl: STATE.tempPhoto
+    };
+    closeModal('assetModal');
+    callServer('apiSaveAsset', [record], 'Aset berhasil disimpan ke Google Sheets.');
+  }
+
+  function openMaintModal(assetId) {
+    fillAssetSelect('mnt_asset', assetId);
+    setDateShortcut('mnt_date', 7);
+    document.getElementById('maintModal').classList.remove('hidden');
+  }
+
+  function submitMaintForm(e) {
+    e.preventDefault();
+    const aid = document.getElementById('mnt_asset').value;
+    const a = STATE.db.Aset.find(x => x.id === aid);
+    if (!a) return;
+    const rec = {
+      assetId: a.id, assetCode: a.assetCode, assetName: a.name, depotId: a.depotId,
+      serviceType: document.getElementById('mnt_type').value,
+      scheduledDate: document.getElementById('mnt_date').value,
+      vendor: document.getElementById('mnt_vendor').value.trim(),
+      estimatedCost: Number(document.getElementById('mnt_cost').value) || 0,
+      status: document.getElementById('mnt_status').value,
+      notes: document.getElementById('mnt_notes').value.trim()
+    };
+    closeModal('maintModal');
+    callServer('apiSaveRecord', ['Perawatan', rec, 'Jadwal perawatan'], 'Jadwal perawatan disimpan.');
+  }
+
+  function openDetail(id) {
+    const a = STATE.db.Aset.find(x => x.id === id);
+    if (!a) return;
+    const dep = calcDep(a.purchaseValue, a.purchaseDate, a.usefulLifeYears, a.salvageValue);
+    document.getElementById('dtl_code').textContent = a.assetCode;
+    document.getElementById('dtl_name').textContent = a.name;
+    document.getElementById('detailBody').innerHTML = `
+      ${a.photoUrl ? `<img src="${esc(a.photoUrl)}" style="max-height:190px;width:100%;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />` : ''}
+      <div class="grid-3">
+        <div><div class="muted">Kategori</div><strong>${esc(a.category)}</strong></div>
+        <div><div class="muted">Depo</div><strong>${esc(depotName(a.depotId))}</strong></div>
+        <div><div class="muted">Kondisi / Status</div><strong>${esc(a.condition)} · ${esc(a.status)}</strong></div>
+        <div><div class="muted">Merek / SN</div><strong>${esc(a.brandModel || '—')} ${esc(a.serialOrPlate || '')}</strong></div>
+        <div><div class="muted">Stok</div><strong>${esc(a.quantity)} ${esc(a.unit)}</strong></div>
+        <div><div class="muted">PJ</div><strong>${esc(a.picName || '—')}</strong></div>
+      </div>
+      <div class="dep-card">
+        <div style="display:flex;justify-content:space-between;">
+          <div><div class="muted">Nilai buku saat ini</div><div class="mono" style="font-size:18px;font-weight:700;color:var(--teal)">${rp(dep.book)}</div></div>
+          <div class="text-right"><div class="muted">Harga beli</div><div class="mono"><strong>${rp(a.purchaseValue)}</strong></div></div>
+        </div>
+        <div class="progress"><div style="width:${dep.pct}%"></div></div>
+        <div class="muted mono">Sisa nilai ${dep.pct}% · Susut ${rp(dep.monthly)}/bln (${dep.elapsed}/${dep.totalM} bln)</div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-outline" onclick="printSingleLabel('${esc(a.id)}')">Cetak QR</button>
+          <button class="btn-outline" onclick="closeModal('detailModal');openMaintModal('${esc(a.id)}')">+ Jadwalkan</button>
+          <button class="btn-primary" onclick="closeModal('detailModal');openAssetModal('${esc(a.id)}')">Ubah data</button>
+        </div>
+        <button class="btn-danger" onclick="if(confirm('Hapus aset ini?')){closeModal('detailModal');callServer('apiDeleteAsset',['${esc(a.id)}'],'Aset dihapus.');}">Hapus</button>
+      </div>`;
+    document.getElementById('detailModal').classList.remove('hidden');
+  }
+
+  /* ================== THERMAL QR PRINT ================== */
+  function buildLabelsAndPrint(list) {
+    const area = document.getElementById('printArea');
+    area.innerHTML = `<div class="thermal-grid">${list.map((a, idx) => `
+      <div class="thermal-label">
+        <div class="thermal-qr" id="tqr_${idx}"></div>
+        <div class="thermal-meta">
+          <div class="thermal-brand">INVENTARIS.ASET</div>
+          <div class="thermal-code">${esc(a.assetCode)}</div>
+          <div class="thermal-name">${esc(a.name)}</div>
+          <div>${esc(depotName(a.depotId))}</div>
+          <div>${esc(a.condition || '')}</div>
+        </div>
+      </div>`).join('')}</div>`;
+    list.forEach((a, idx) => {
+      const box = document.getElementById('tqr_' + idx);
+      if (box && typeof QRCode !== 'undefined') {
+        new QRCode(box, { text: 'DEPOASET|' + a.assetCode + '|' + a.depotId, width: 78, height: 78 });
+      }
+    });
+    setTimeout(() => window.print(), 250);
+  }
+  function printSingleLabel(id) {
+    const a = STATE.db.Aset.find(x => x.id === id);
+    if (a) buildLabelsAndPrint([a]);
+  }
+  function printBulkLabels() {
+    if (!STATE.db.Aset.length) return toast('Belum ada aset untuk dicetak.');
+    buildLabelsAndPrint(STATE.db.Aset);
+  }
+
+  // Boot
+  window.addEventListener('DOMContentLoaded', loadData);
+</script>
