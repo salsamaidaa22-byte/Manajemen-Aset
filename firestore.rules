@@ -1,0 +1,452 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Helper Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'salsamaidaa22@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isDepotManager() {
+      return isVerifiedUser()
+        && hasUserProfile()
+        && userDoc().role == 'depot_manager';
+    }
+
+    function userDepotId() {
+      return userDoc().assignedDepotId;
+    }
+
+    function isWorkspaceUser() {
+      return isAdmin() || (isSignedIn() && hasUserProfile() && userDoc().role in ['admin', 'depot_manager', 'viewer']);
+    }
+
+    function isOptDateStr(val) {
+      return val is string && val.size() <= 10 && (val.size() == 0 || val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['grantedAt', 'grantedBy'])
+        && data.keys().hasOnly(['grantedAt', 'grantedBy'])
+        && data.grantedAt is timestamp
+        && isValidId(data.grantedBy);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['displayName', 'role', 'assignedDepotId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'role', 'assignedDepotId', 'createdAt', 'updatedAt'])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['admin', 'depot_manager', 'viewer']
+        && isValidId(data.assignedDepotId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['email', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDepot(data) {
+      return data.keys().hasAll(['code', 'name', 'region', 'city', 'managerName', 'address', 'capacityTarget', 'isActive', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'name', 'region', 'city', 'managerName', 'address', 'capacityTarget', 'isActive', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 20 && data.code.matches('^[A-Z0-9-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.managerName is string && data.managerName.size() >= 2 && data.managerName.size() <= 100
+        && data.address is string && data.address.size() <= 240
+        && data.capacityTarget is int && data.capacityTarget >= 1 && data.capacityTarget <= 100000
+        && data.isActive is bool
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAsset(data) {
+      return data.keys().hasAll([
+          'assetCode', 'name', 'category', 'brandModel', 'serialOrPlate',
+          'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status',
+          'purchaseDate', 'purchaseValue', 'nextServiceDate', 'notes',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'assetCode', 'name', 'category', 'brandModel', 'serialOrPlate',
+          'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status',
+          'purchaseDate', 'purchaseValue', 'nextServiceDate', 'notes',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.assetCode is string && data.assetCode.size() >= 3 && data.assetCode.size() <= 32 && data.assetCode.matches('^[A-Z0-9-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category in ['AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur']
+        && data.brandModel is string && data.brandModel.size() <= 100
+        && data.serialOrPlate is string && data.serialOrPlate.size() <= 60
+        && isValidId(data.depotId)
+        && data.roomOrZone is string && data.roomOrZone.size() <= 80
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && data.condition in ['Baik', 'Perlu Servis', 'Rusak Ringan', 'Rusak Berat']
+        && data.status in ['Aktif', 'Dalam Transfer', 'Perbaikan', 'Nonaktif']
+        && isOptDateStr(data.purchaseDate)
+        && data.purchaseValue is number && data.purchaseValue >= 0 && data.purchaseValue <= 100000000000
+        && isOptDateStr(data.nextServiceDate)
+        && data.notes is string && data.notes.size() <= 500
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransfer(data) {
+      return data.keys().hasAll([
+          'transferCode', 'requestType', 'assetId', 'assetCode', 'assetName', 'assetCategory',
+          'quantity', 'unit', 'fromDepotId', 'toDepotId', 'reason', 'status',
+          'requesterId', 'requesterName', 'approverNote', 'shippingRef', 'receivedNote',
+          'isOpen', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'transferCode', 'requestType', 'assetId', 'assetCode', 'assetName', 'assetCategory',
+          'quantity', 'unit', 'fromDepotId', 'toDepotId', 'reason', 'status',
+          'requesterId', 'requesterName', 'approverNote', 'shippingRef', 'receivedNote',
+          'isOpen', 'createdAt', 'updatedAt'
+        ])
+        && data.transferCode is string && data.transferCode.size() >= 3 && data.transferCode.size() <= 32 && data.transferCode.matches('^[A-Z0-9-]+$')
+        && data.requestType in ['Permintaan Stok', 'Transfer Langsung']
+        && isValidId(data.assetId)
+        && data.assetCode is string && data.assetCode.size() >= 3 && data.assetCode.size() <= 32
+        && data.assetName is string && data.assetName.size() >= 2 && data.assetName.size() <= 120
+        && data.assetCategory in ['AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur']
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && isValidId(data.fromDepotId)
+        && isValidId(data.toDepotId)
+        && data.fromDepotId != data.toDepotId
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300
+        && data.status in ['Menunggu Persetujuan', 'Disetujui', 'Dalam Pengiriman', 'Diterima', 'Ditolak']
+        && isValidId(data.requesterId)
+        && data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 100
+        && data.approverNote is string && data.approverNote.size() <= 300
+        && data.shippingRef is string && data.shippingRef.size() <= 100
+        && data.receivedNote is string && data.receivedNote.size() <= 300
+        && data.isOpen is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaintenanceLog(data) {
+      return data.keys().hasAll([
+          'assetId', 'assetCode', 'assetName', 'depotId', 'serviceType',
+          'scheduledDate', 'vendor', 'estimatedCost', 'status', 'notes',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'assetId', 'assetCode', 'assetName', 'depotId', 'serviceType',
+          'scheduledDate', 'vendor', 'estimatedCost', 'status', 'notes',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.assetId)
+        && data.assetCode is string && data.assetCode.size() >= 3 && data.assetCode.size() <= 32
+        && data.assetName is string && data.assetName.size() >= 2 && data.assetName.size() <= 120
+        && isValidId(data.depotId)
+        && data.serviceType in ['Servis Rutin', 'Perbaikan', 'Cuci AC', 'Pajak & STNK', 'Inspeksi']
+        && isOptDateStr(data.scheduledDate)
+        && data.vendor is string && data.vendor.size() <= 100
+        && data.estimatedCost is number && data.estimatedCost >= 0 && data.estimatedCost <= 1000000000
+        && data.status in ['Terjadwal', 'Proses', 'Selesai']
+        && data.notes is string && data.notes.size() <= 400
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeedMarker(data) {
+      return data.keys().hasAll(['seededBy', 'seededAt'])
+        && data.keys().hasOnly(['seededBy', 'seededAt'])
+        && isValidId(data.seededBy)
+        && data.seededAt is timestamp;
+    }
+
+    // ---------- /admins ----------
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming())
+        && incoming().grantedBy == request.auth.uid
+        && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ---------- /users ----------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().role == 'viewer');
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'assignedDepotId', 'updatedAt']))
+          || (userId == request.auth.uid && incoming().role == existing().role && incoming().assignedDepotId == existing().assignedDepotId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (userId == request.auth.uid || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid
+          && isValidPrivateContact(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid
+          && isValidPrivateContact(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // ---------- /depots ----------
+    match /depots/{depotId} {
+      allow get: if isSignedIn() && isValidId(depotId) && isWorkspaceUser();
+      allow list: if isSignedIn() && (isAdmin() || (isWorkspaceUser() && existing().isActive == true));
+      allow create: if isAdmin()
+        && isValidId(depotId)
+        && isValidDepot(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(depotId)
+        && isValidDepot(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'region', 'city', 'managerName', 'address', 'capacityTarget', 'isActive', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(depotId);
+    }
+
+    // ---------- /assets ----------
+    match /assets/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && isWorkspaceUser();
+      allow list: if isSignedIn() && (
+        isAdmin()
+        || (isWorkspaceUser() && (existing().status == 'Aktif' || existing().depotId == userDepotId()))
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(assetId)
+        && isValidAsset(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isDepotManager() && incoming().depotId == userDepotId()))
+        && existsAfter(/databases/$(database)/documents/depots/$(incoming().depotId));
+      allow update: if isVerifiedUser()
+        && isValidId(assetId)
+        && isValidAsset(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/depots/$(incoming().depotId))
+        && (
+          // Admin full asset update (all non-immutable fields)
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'assetCode', 'name', 'category', 'brandModel', 'serialOrPlate',
+            'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status',
+            'purchaseDate', 'purchaseValue', 'nextServiceDate', 'notes', 'updatedAt'
+          ]))
+          // Depot Manager updating asset inside own depot
+          || (isDepotManager() && existing().depotId == userDepotId() && incoming().depotId == userDepotId()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'brandModel', 'serialOrPlate', 'roomOrZone', 'quantity', 'unit',
+                'condition', 'status', 'nextServiceDate', 'notes', 'updatedAt'
+              ]))
+          // Depot Manager marking own depot asset as dispatched/in-transfer
+          || (isDepotManager() && existing().depotId == userDepotId() && incoming().status == 'Dalam Transfer'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          // Receiving Depot Manager accepts an asset currently marked Dalam Transfer (prevents poaching active assets)
+          || (isDepotManager() && existing().status == 'Dalam Transfer'
+              && incoming().depotId == userDepotId() && incoming().status == 'Aktif'
+              && incoming().quantity <= existing().quantity
+              && incoming().diff(existing()).affectedKeys().hasOnly(['depotId', 'roomOrZone', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    // ---------- /transfers ----------
+    match /transfers/{transferId} {
+      allow get: if isSignedIn() && isValidId(transferId) && (
+        isAdmin()
+        || (isDepotManager() && (existing().fromDepotId == userDepotId() || existing().toDepotId == userDepotId()))
+        || existing().requesterId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin()
+        || (isDepotManager() && (existing().fromDepotId == userDepotId() || existing().toDepotId == userDepotId()))
+        || existing().requesterId == request.auth.uid
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(transferId)
+        && isValidTransfer(incoming())
+        && incoming().requesterId == request.auth.uid
+        && (
+          (isAdmin() && incoming().isOpen == (incoming().status in ['Menunggu Persetujuan', 'Disetujui', 'Dalam Pengiriman']))
+          || (isDepotManager()
+            && incoming().status == 'Menunggu Persetujuan'
+            && incoming().isOpen == true
+            && (incoming().toDepotId == userDepotId() || incoming().fromDepotId == userDepotId()))
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/depots/$(incoming().fromDepotId))
+        && existsAfter(/databases/$(database)/documents/depots/$(incoming().toDepotId))
+        && existsAfter(/databases/$(database)/documents/assets/$(incoming().assetId));
+      allow update: if isVerifiedUser()
+        && isValidId(transferId)
+        && isValidTransfer(incoming())
+        && incoming().transferCode == existing().transferCode
+        && incoming().requestType == existing().requestType
+        && incoming().assetId == existing().assetId
+        && incoming().assetCode == existing().assetCode
+        && incoming().fromDepotId == existing().fromDepotId
+        && incoming().toDepotId == existing().toDepotId
+        && incoming().requesterId == existing().requesterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Admin override (can correct or advance any state)
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'approverNote', 'shippingRef', 'receivedNote', 'isOpen', 'quantity', 'updatedAt'
+          ]))
+          // Terminal state lock for non-admins: no edits after Diterima or Ditolak
+          || (existing().status in ['Menunggu Persetujuan', 'Disetujui', 'Dalam Pengiriman'] && (
+            // Source depot manager approves
+            (isDepotManager() && existing().fromDepotId == userDepotId()
+              && existing().status == 'Menunggu Persetujuan'
+              && incoming().status == 'Disetujui'
+              && incoming().isOpen == true
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approverNote', 'updatedAt']))
+            // Source depot manager rejects
+            || (isDepotManager() && existing().fromDepotId == userDepotId()
+              && existing().status == 'Menunggu Persetujuan'
+              && incoming().status == 'Ditolak'
+              && incoming().isOpen == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approverNote', 'isOpen', 'updatedAt']))
+            // Source depot manager ships approved transfer
+            || (isDepotManager() && existing().fromDepotId == userDepotId()
+              && existing().status == 'Disetujui'
+              && incoming().status == 'Dalam Pengiriman'
+              && incoming().isOpen == true
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'shippingRef', 'updatedAt']))
+            // Destination depot manager confirms receipt
+            || (isDepotManager() && existing().toDepotId == userDepotId()
+              && existing().status == 'Dalam Pengiriman'
+              && incoming().status == 'Diterima'
+              && incoming().isOpen == false
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'receivedNote', 'isOpen', 'updatedAt']))
+          ))
+        );
+      allow delete: if isAdmin() && isValidId(transferId);
+    }
+
+    // ---------- /maintenanceLogs ----------
+    match /maintenanceLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (
+        isAdmin()
+        || (isDepotManager() && existing().depotId == userDepotId())
+        || existing().ownerId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin()
+        || (isDepotManager() && existing().depotId == userDepotId())
+        || existing().ownerId == request.auth.uid
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidMaintenanceLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isDepotManager() && incoming().depotId == userDepotId()))
+        && existsAfter(/databases/$(database)/documents/depots/$(incoming().depotId))
+        && existsAfter(/databases/$(database)/documents/assets/$(incoming().assetId));
+      allow update: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidMaintenanceLog(incoming())
+        && incoming().assetId == existing().assetId
+        && incoming().depotId == existing().depotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'serviceType', 'scheduledDate', 'vendor', 'estimatedCost', 'status', 'notes', 'updatedAt'
+          ]))
+          || (isDepotManager() && existing().depotId == userDepotId()
+              && existing().status != 'Selesai'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'serviceType', 'scheduledDate', 'vendor', 'estimatedCost', 'status', 'notes', 'updatedAt'
+              ]))
+        );
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // ---------- /meta (seed sentinel) ----------
+    match /meta/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(docId) && isValidSeedMarker(incoming())
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

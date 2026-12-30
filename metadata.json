@@ -1,0 +1,6 @@
+{
+  "name": "DepoAset — Manajemen Aset & Inventaris 8 Depo",
+  "description": "Aplikasi web manajemen aset inventaris multi-depo untuk 8 lokasi berbeda (AC, Kendaraan, Elektronik, Alat Gudang, Furnitur) lengkap dengan label QR, permintaan dan transfer stok antar depo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted registry mapping an administrator UID to elevated permissions.",
+      "type": "object",
+      "properties": {
+        "grantedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when admin access was granted." },
+        "grantedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["grantedAt", "grantedBy"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operational profile and depot role assignment (no raw PII fields stored here).",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "depot_manager", "viewer"] },
+        "assignedDepotId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "role", "assignedDepotId", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated private PII contact information accessible strictly to the owner or admins.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "Depot": {
+      "title": "Depot",
+      "description": "Physical depot location within the 8-depot regional network.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 20, "pattern": "^[A-Z0-9-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "managerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 240 },
+        "capacityTarget": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "region", "city", "managerName", "address", "capacityTarget", "isActive", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Asset": {
+      "title": "Asset",
+      "description": "Physical asset or grouped inventory item assigned to a specific depot.",
+      "type": "object",
+      "properties": {
+        "assetCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["AC", "Kendaraan", "Elektronik", "Alat Gudang", "Furnitur"] },
+        "brandModel": { "type": "string", "maxLength": 100 },
+        "serialOrPlate": { "type": "string", "maxLength": 60 },
+        "depotId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomOrZone": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "condition": { "type": "string", "enum": ["Baik", "Perlu Servis", "Rusak Ringan", "Rusak Berat"] },
+        "status": { "type": "string", "enum": ["Aktif", "Dalam Transfer", "Perbaikan", "Nonaktif"] },
+        "purchaseDate": { "type": "string", "maxLength": 10 },
+        "purchaseValue": { "type": "number" },
+        "nextServiceDate": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetCode", "name", "category", "brandModel", "serialOrPlate", "depotId", "roomOrZone", "quantity", "unit", "condition", "status", "purchaseDate", "purchaseValue", "nextServiceDate", "notes", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Inter-depot asset/stock request and movement record with approval and receipt tracking.",
+      "type": "object",
+      "properties": {
+        "transferCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "requestType": { "type": "string", "enum": ["Permintaan Stok", "Transfer Langsung"] },
+        "assetId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "assetName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "assetCategory": { "type": "string", "enum": ["AC", "Kendaraan", "Elektronik", "Alat Gudang", "Furnitur"] },
+        "quantity": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "fromDepotId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toDepotId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Menunggu Persetujuan", "Disetujui", "Dalam Pengiriman", "Diterima", "Ditolak"] },
+        "requesterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "approverNote": { "type": "string", "maxLength": 300 },
+        "shippingRef": { "type": "string", "maxLength": 100 },
+        "receivedNote": { "type": "string", "maxLength": 300 },
+        "isOpen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transferCode", "requestType", "assetId", "assetCode", "assetName", "assetCategory", "quantity", "unit", "fromDepotId", "toDepotId", "reason", "status", "requesterId", "requesterName", "approverNote", "shippingRef", "receivedNote", "isOpen", "createdAt", "updatedAt"]
+    },
+    "MaintenanceLog": {
+      "title": "MaintenanceLog",
+      "description": "Scheduled or completed maintenance/service activity for a depot asset.",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetCode": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "assetName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "depotId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceType": { "type": "string", "enum": ["Servis Rutin", "Perbaikan", "Cuci AC", "Pajak & STNK", "Inspeksi"] },
+        "scheduledDate": { "type": "string", "maxLength": 10 },
+        "vendor": { "type": "string", "maxLength": 100 },
+        "estimatedCost": { "type": "number" },
+        "status": { "type": "string", "enum": ["Terjadwal", "Proses", "Selesai"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetId", "assetCode", "assetName", "depotId", "serviceType", "scheduledDate", "vendor", "estimatedCost", "status", "notes", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SeedMarker": {
+      "title": "SeedMarker",
+      "description": "Sentinel record preventing accidental duplicate initial sample seeding.",
+      "type": "object",
+      "properties": {
+        "seededBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seededBy", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Trusted administrator UIDs."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User operational profiles and assigned depot roles."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivateContact" },
+      "description": "Isolated private email contact record."
+    },
+    "/depots/{depotId}": {
+      "schema": { "$ref": "Depot" },
+      "description": "Master registry of the 8 depots."
+    },
+    "/assets/{assetId}": {
+      "schema": { "$ref": "Asset" },
+      "description": "Inventory assets across all 8 depots."
+    },
+    "/transfers/{transferId}": {
+      "schema": { "$ref": "Transfer" },
+      "description": "Inter-depot asset transfer requests and approvals."
+    },
+    "/maintenanceLogs/{logId}": {
+      "schema": { "$ref": "MaintenanceLog" },
+      "description": "Service and maintenance schedules/logs per asset."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "SeedMarker" },
+      "description": "System sentinel document for one-time initial seeding."
+    }
+  }
+}
