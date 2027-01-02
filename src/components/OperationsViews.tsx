@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -12,7 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { Asset, Depot } from '../types';
+import { ASSET_CONDITIONS, type Asset, type AssetCondition, type Depot } from '../types';
 import type {
   ActivityLog,
   DamageReport,
@@ -22,7 +22,7 @@ import type {
   OpnameItemResult,
   OpnameSession,
 } from '../types/extended';
-import { formatDateID, formatRupiah } from '../lib/format';
+import { conditionTextClass, formatDateID, formatRupiah } from '../lib/format';
 
 function getDepotCity(depots: Depot[], id: string): string {
   return depots.find((d) => d.id === id)?.city || id;
@@ -117,7 +117,7 @@ export function LoansView({
             setAssetId(availableAssets[0]?.id || '');
             setShowCreate(true);
           }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           Pinjamkan aset
@@ -218,7 +218,7 @@ export function LoansView({
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg cursor-pointer">Batal</button>
-                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer">Simpan peminjaman</button>
+                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer">Simpan peminjaman</button>
               </div>
             </form>
           </div>
@@ -270,6 +270,9 @@ export function OpnameView({
   depots,
   opnames,
   defaultAuditor,
+  presetDepotId,
+  presetQuery,
+  onClearPreset,
   onSaveOpname,
   onOpenScanner,
 }: {
@@ -277,6 +280,9 @@ export function OpnameView({
   depots: Depot[];
   opnames: OpnameSession[];
   defaultAuditor: string;
+  presetDepotId?: string;
+  presetQuery?: string;
+  onClearPreset?: () => void;
   onSaveOpname: (session: Omit<OpnameSession, 'id'>) => void;
   onOpenScanner: () => void;
 }) {
@@ -287,7 +293,21 @@ export function OpnameView({
   const [query, setQuery] = useState('');
   const [notes, setNotes] = useState('');
   const [results, setResults] = useState<Record<string, 'Ada' | 'Tidak ada'>>({});
+  const [conditions, setConditions] = useState<Record<string, AssetCondition>>({});
   const [confirmSave, setConfirmSave] = useState(false);
+
+  useEffect(() => {
+    if (presetDepotId || presetQuery) {
+      if (presetDepotId) setDepotFilter(presetDepotId);
+      if (presetQuery) setQuery(presetQuery);
+      setSubTab('check');
+      onClearPreset?.();
+    }
+  }, [presetDepotId, presetQuery, onClearPreset]);
+
+  function resolveDefaultCondition(a: Asset): AssetCondition {
+    return ASSET_CONDITIONS.includes(a.condition) ? a.condition : 'Baik-Digunakan';
+  }
 
   const visibleAssets = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -303,9 +323,16 @@ export function OpnameView({
   const progressPct = visibleAssets.length ? Math.round((checkedCount / visibleAssets.length) * 100) : 0;
 
   function markAllPresent() {
-    const next = { ...results };
-    visibleAssets.forEach((a) => { next[a.id] = 'Ada'; });
-    setResults(next);
+    const nextRes = { ...results };
+    const nextCond = { ...conditions };
+    visibleAssets.forEach((a) => {
+      nextRes[a.id] = 'Ada';
+      if (!nextCond[a.id]) {
+        nextCond[a.id] = resolveDefaultCondition(a);
+      }
+    });
+    setResults(nextRes);
+    setConditions(nextCond);
   }
 
   function commitSession() {
@@ -317,6 +344,9 @@ export function OpnameView({
         assetName: a.name,
         depotId: a.depotId,
         result: results[a.id],
+        ...(results[a.id] === 'Ada'
+          ? { condition: conditions[a.id] || resolveDefaultCondition(a) }
+          : {}),
       }));
     const foundCount = items.filter((i) => i.result === 'Ada').length;
     const missCount = items.filter((i) => i.result === 'Tidak ada').length;
@@ -331,6 +361,7 @@ export function OpnameView({
       items,
     });
     setResults({});
+    setConditions({});
     setNotes('');
     setConfirmSave(false);
     setSubTab('history');
@@ -373,7 +404,7 @@ export function OpnameView({
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Filter depo</label>
               <select value={depotFilter} onChange={(e) => setDepotFilter(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
-                <option value="all">Semua 8 Depo</option>
+                <option value="all">Semua DEPO</option>
                 {depots.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
@@ -390,7 +421,7 @@ export function OpnameView({
               <QrCode className="w-3.5 h-3.5" />
               Pindai QR
             </button>
-            <button type="button" onClick={markAllPresent} className="px-3 py-2 text-xs font-medium text-[#0E4D57] bg-[#E6F0F2] rounded-lg hover:bg-[#d5e5e8] cursor-pointer">
+            <button type="button" onClick={markAllPresent} className="px-3 py-2 text-xs font-medium text-[#3730A3] bg-[#E0E7FF] rounded-lg hover:bg-[#C7D2FE] cursor-pointer">
               Tandai semua ada
             </button>
           </div>
@@ -398,18 +429,25 @@ export function OpnameView({
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden max-h-[420px] overflow-y-auto">
             {visibleAssets.map((a) => {
               const state = results[a.id];
+              const chosenCond = conditions[a.id] || resolveDefaultCondition(a);
               return (
-                <div key={a.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white hover:bg-slate-50/70">
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{a.name}</p>
+                <div key={a.id} className="px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-white hover:bg-slate-50/70">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900 truncate">{a.name}</p>
                     <p className="text-xs text-slate-500 font-mono">
                       {a.assetCode} · {getDepotCity(depots, a.depotId)} · {a.quantity} {a.unit}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setResults((p) => ({ ...p, [a.id]: 'Ada' }))}
+                      onClick={() => {
+                        setResults((p) => ({ ...p, [a.id]: 'Ada' }));
+                        setConditions((p) => ({
+                          ...p,
+                          [a.id]: p[a.id] || resolveDefaultCondition(a),
+                        }));
+                      }}
                       className={`px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer ${
                         state === 'Ada'
                           ? 'bg-emerald-700 text-white border-emerald-700'
@@ -429,6 +467,27 @@ export function OpnameView({
                     >
                       Tidak ada
                     </button>
+                    <select
+                      aria-label={`Kondisi opname ${a.name}`}
+                      disabled={state === 'Tidak ada'}
+                      value={chosenCond}
+                      onChange={(e) => {
+                        const nextCond = e.target.value as AssetCondition;
+                        setConditions((p) => ({ ...p, [a.id]: nextCond }));
+                        if (!state) {
+                          setResults((p) => ({ ...p, [a.id]: 'Ada' }));
+                        }
+                      }}
+                      className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border bg-white disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 cursor-pointer ${
+                        state === 'Tidak ada' ? 'border-slate-200' : `border-slate-200 ${conditionTextClass(chosenCond)}`
+                      }`}
+                    >
+                      {ASSET_CONDITIONS.map((c) => (
+                        <option key={c} value={c} className="text-slate-800">
+                          {c}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               );
@@ -442,14 +501,14 @@ export function OpnameView({
                 {missingCount > 0 && <span className="text-red-700">{missingCount} tidak ada</span>}
               </div>
               <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-[#0E4D57] rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+                <div className="h-full bg-[#3730A3] rounded-full transition-all" style={{ width: `${progressPct}%` }} />
               </div>
             </div>
             <button
               type="button"
               disabled={checkedCount === 0}
               onClick={() => setConfirmSave(true)}
-              className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] disabled:opacity-50 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 rounded-lg cursor-pointer"
             >
               Simpan hasil opname
             </button>
@@ -463,22 +522,43 @@ export function OpnameView({
               Belum ada riwayat sesi opname.
             </div>
           ) : (
-            opnames.map((o) => (
-              <div key={o.id} className="p-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Opname {formatDateID(o.sessionDate)} · {o.depotFilter === 'all' ? 'Semua Depo' : getDepotCity(depots, o.depotFilter)}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Petugas: {o.auditorName} {o.notes ? `· ${o.notes}` : ''}
-                  </p>
+            opnames.map((o) => {
+              const condSummary = o.items
+                .filter((i) => i.result === 'Ada' && i.condition)
+                .reduce<Record<string, number>>((acc, item) => {
+                  const key = item.condition as string;
+                  acc[key] = (acc[key] || 0) + 1;
+                  return acc;
+                }, {});
+              const condEntries = Object.entries(condSummary);
+              return (
+                <div key={o.id} className="p-5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        Opname {formatDateID(o.sessionDate)} · {o.depotFilter === 'all' ? 'Semua DEPO' : getDepotCity(depots, o.depotFilter)}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Petugas: {o.auditorName} {o.notes ? `· ${o.notes}` : ''}
+                      </p>
+                    </div>
+                    <div className="text-xs font-mono tabular-nums flex items-center gap-3">
+                      <span className="text-emerald-700 font-semibold">{o.foundCount} ada</span>
+                      <span className="text-red-700 font-semibold">{o.missingCount} tidak ada</span>
+                    </div>
+                  </div>
+                  {condEntries.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] pt-1">
+                      {condEntries.map(([cond, cnt]) => (
+                        <span key={cond} className={`font-medium ${conditionTextClass(cond)}`}>
+                          {cond}: <strong className="font-mono tabular-nums">{cnt}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="text-xs font-mono tabular-nums flex items-center gap-3">
-                  <span className="text-emerald-700 font-semibold">{o.foundCount} ada</span>
-                  <span className="text-red-700 font-semibold">{o.missingCount} tidak ada</span>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -501,7 +581,7 @@ export function OpnameView({
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setConfirmSave(false)} className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg cursor-pointer">Batal</button>
-              <button type="button" onClick={commitSession} className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer">
+              <button type="button" onClick={commitSession} className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer">
                 {missingCount > 0 ? 'Simpan & laporkan' : 'Simpan hasil'}
               </button>
             </div>
@@ -554,8 +634,8 @@ export function DamagesView({
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center gap-3">
-        <p className="text-sm text-slate-600">Lapor dan pantau perbaikan aset rusak di 8 depo.</p>
-        <button type="button" onClick={() => { setAssetId(assets[0]?.id || ''); setShowCreate(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap">
+        <p className="text-sm text-slate-600">Lapor dan pantau perbaikan aset rusak di DEPO.</p>
+        <button type="button" onClick={() => { setAssetId(assets[0]?.id || ''); setShowCreate(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap">
           <Plus className="w-3.5 h-3.5" />
           Lapor kerusakan
         </button>
@@ -614,7 +694,7 @@ export function DamagesView({
               <textarea required rows={3} placeholder="Jelaskan kerusakan yang terjadi..." value={description} onChange={(e) => setDescription(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg cursor-pointer">Batal</button>
-                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer">Simpan laporan</button>
+                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer">Simpan laporan</button>
               </div>
             </form>
           </div>
@@ -668,7 +748,7 @@ export function LossesView({
     <div className="space-y-4">
       <div className="flex justify-between items-center gap-3">
         <p className="text-sm text-slate-600">Lacak investigasi aset yang hilang dari opname atau laporan lapangan.</p>
-        <button type="button" onClick={() => { setAssetId(assets[0]?.id || ''); setShowCreate(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap">
+        <button type="button" onClick={() => { setAssetId(assets[0]?.id || ''); setShowCreate(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap">
           <Plus className="w-3.5 h-3.5" />
           Lapor kehilangan
         </button>
@@ -730,7 +810,7 @@ export function LossesView({
               <textarea rows={2} placeholder="Kronologi / catatan awal" value={note} onChange={(e) => setNote(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg cursor-pointer">Batal</button>
-                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer">Simpan laporan</button>
+                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer">Simpan laporan</button>
               </div>
             </form>
           </div>
@@ -764,7 +844,7 @@ export function DisposalsView({
     <div className="space-y-4">
       <div className="flex justify-between items-center gap-3">
         <p className="text-sm text-slate-600">Usulan penghapusan buku aset rusak berat, tua, atau hilang.</p>
-        <button type="button" onClick={() => { setAssetId(assets[0]?.id || ''); setShowCreate(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap">
+        <button type="button" onClick={() => { setAssetId(assets[0]?.id || ''); setShowCreate(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap">
           <Plus className="w-3.5 h-3.5" />
           Usulkan penghapusan
         </button>
@@ -793,7 +873,7 @@ export function DisposalsView({
               </div>
               {isAdmin && d.status === 'Menunggu persetujuan' && (
                 <div className="flex gap-2 shrink-0">
-                  <button type="button" onClick={() => onDecideDisposal(d.id, 'Disetujui', 'Disetujui penghapusan buku')} className="px-3 py-1.5 text-xs font-medium text-white bg-[#0E4D57] rounded-lg cursor-pointer">
+                  <button type="button" onClick={() => onDecideDisposal(d.id, 'Disetujui', 'Disetujui penghapusan buku')} className="px-3 py-1.5 text-xs font-medium text-white bg-[#3730A3] rounded-lg cursor-pointer">
                     Setujui
                   </button>
                   <button type="button" onClick={() => onDecideDisposal(d.id, 'Ditolak', 'Ditolak, aset masih dapat digunakan')} className="px-3 py-1.5 text-xs font-medium text-red-700 border border-red-200 rounded-lg cursor-pointer">
@@ -828,7 +908,7 @@ export function DisposalsView({
               <textarea required rows={3} placeholder="Alasan penghapusan (mis. rusak berat tak ekonomis diperbaiki)" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg cursor-pointer">Batal</button>
-                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] rounded-lg cursor-pointer">Kirim usulan</button>
+                <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] rounded-lg cursor-pointer">Kirim usulan</button>
               </div>
             </form>
           </div>

@@ -2,14 +2,17 @@ import { useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   ExternalLink,
   FileSpreadsheet,
   RefreshCw,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { BOOTSTRAPPED_ADMIN_EMAIL } from '../firebase';
 import { ASSET_CATEGORIES, type Asset, type Depot, type UserProfile, type UserRole } from '../types';
 import {
   calculateBookValue,
@@ -29,8 +32,9 @@ import {
   testGasConnection,
   type GasSyncPayload,
 } from '../lib/gasTemplate';
-import { formatRupiah } from '../lib/format';
+import { formatRupiah, formatTimestampID } from '../lib/format';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SlideToConfirm } from './SlideToConfirm';
 
 /* ==================== 1. LAPORAN EXCEL MULTI-SHEET ==================== */
 export function ReportsView({ bundle }: { bundle: FullExportBundle }) {
@@ -67,7 +71,7 @@ export function ReportsView({ bundle }: { bundle: FullExportBundle }) {
   const cards = [
     {
       title: 'Daftar aset lengkap',
-      desc: 'Seluruh aset 8 depo, kondisi, lokasi, penanggung jawab, dan nilai buku.',
+      desc: 'Seluruh aset DEPO, kondisi, lokasi, penanggung jawab, dan nilai buku.',
       action: () =>
         exportSingleSheetExcel(
           'Daftar Aset',
@@ -106,12 +110,12 @@ export function ReportsView({ bundle }: { bundle: FullExportBundle }) {
         ),
     },
     {
-      title: 'Riwayat mutasi 8 depo',
+      title: 'Riwayat mutasi DEPO',
       desc: 'Seluruh pengajuan permintaan & transfer stok antar depo beserta surat jalan.',
       action: () =>
         exportSingleSheetExcel(
-          'Mutasi 8 Depo',
-          'Mutasi-8-Depo',
+          'Mutasi DEPO',
+          'Mutasi-DEPO',
           bundle.transfers.map((t) => ({
             Kode: t.transferCode,
             Aset: t.assetName,
@@ -178,11 +182,11 @@ export function ReportsView({ bundle }: { bundle: FullExportBundle }) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-[#0E4D57] text-white rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#3730A3] text-white rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold">Laporan lengkap dalam satu file Excel (.xlsx)</h2>
-          <p className="text-xs text-teal-100/85 mt-1 max-w-xl leading-relaxed">
-            Berisi 11 sheet siap diimpor langsung ke Google Sheets atau Microsoft Excel: Ringkasan, 8 Depo, Daftar Aset, Penyusutan, Mutasi, Peminjaman, Perawatan, Opname, Kerusakan, Kehilangan, dan Penghapusan.
+          <p className="text-xs text-indigo-100/85 mt-1 max-w-xl leading-relaxed">
+            Berisi 11 sheet siap diimpor langsung ke Google Sheets atau Microsoft Excel: Ringkasan, DEPO, Daftar Aset, Penyusutan, Mutasi, Peminjaman, Perawatan, Opname, Kerusakan, Kehilangan, dan Penghapusan.
           </p>
         </div>
         <button
@@ -205,7 +209,7 @@ export function ReportsView({ bundle }: { bundle: FullExportBundle }) {
             <button
               type="button"
               onClick={c.action}
-              className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#0E4D57] hover:underline cursor-pointer w-fit"
+              className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#3730A3] hover:underline cursor-pointer w-fit"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               Unduh Excel
@@ -214,37 +218,37 @@ export function ReportsView({ bundle }: { bundle: FullExportBundle }) {
         ))}
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200">
-          <h3 className="text-sm font-semibold text-slate-900">Rekapitulasi aset aktif per kategori</h3>
+      <div className="liquid-glass rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-indigo-200/45 bg-white/40">
+          <h3 className="text-sm font-semibold text-indigo-950">Rekapitulasi aset aktif per kategori</h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+        <div className="overflow-x-auto px-3 pb-2">
+          <table className="glossy-bubble-table text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
-                <th className="py-2.5 px-5">Kategori</th>
-                <th className="py-2.5 px-5 text-right">Entri</th>
-                <th className="py-2.5 px-5 text-right">Total Unit</th>
-                <th className="py-2.5 px-5 text-right">Nilai Perolehan</th>
-                <th className="py-2.5 px-5 text-right">Nilai Buku</th>
+              <tr className="glossy-bubble-head text-[11px] font-semibold uppercase tracking-wide text-indigo-900/75">
+                <th className="py-3 px-5">Kategori</th>
+                <th className="py-3 px-5 text-right">Entri</th>
+                <th className="py-3 px-5 text-right">Total Unit</th>
+                <th className="py-3 px-5 text-right">Nilai Perolehan</th>
+                <th className="py-3 px-5 text-right">Nilai Buku</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="text-xs">
               {recaps.map((r) => (
-                <tr key={r.category}>
-                  <td className="py-3 px-5 font-medium text-slate-900">{r.category}</td>
-                  <td className="py-3 px-5 text-right font-mono tabular-nums">{r.count}</td>
-                  <td className="py-3 px-5 text-right font-mono tabular-nums">{r.units}</td>
-                  <td className="py-3 px-5 text-right font-mono tabular-nums">{formatRupiah(r.purchase)}</td>
-                  <td className="py-3 px-5 text-right font-mono tabular-nums font-semibold text-slate-900">{formatRupiah(r.book)}</td>
+                <tr key={r.category} className="glossy-bubble-row">
+                  <td className="py-3 px-5 font-semibold text-slate-900">{r.category}</td>
+                  <td className="py-3 px-5 text-right font-mono tabular-nums text-slate-700">{r.count}</td>
+                  <td className="py-3 px-5 text-right font-mono tabular-nums text-slate-700">{r.units}</td>
+                  <td className="py-3 px-5 text-right font-mono tabular-nums text-slate-700">{formatRupiah(r.purchase)}</td>
+                  <td className="py-3 px-5 text-right font-mono tabular-nums font-semibold text-indigo-950">{formatRupiah(r.book)}</td>
                 </tr>
               ))}
-              <tr className="bg-slate-50 font-semibold text-slate-900">
-                <td className="py-3 px-5">Total</td>
-                <td className="py-3 px-5 text-right font-mono tabular-nums">{totals.count}</td>
-                <td className="py-3 px-5 text-right font-mono tabular-nums">{totals.units}</td>
-                <td className="py-3 px-5 text-right font-mono tabular-nums">{formatRupiah(totals.purchase)}</td>
-                <td className="py-3 px-5 text-right font-mono tabular-nums">{formatRupiah(totals.book)}</td>
+              <tr className="glossy-bubble-total-row font-semibold text-indigo-950">
+                <td className="py-3.5 px-5">Total</td>
+                <td className="py-3.5 px-5 text-right font-mono tabular-nums">{totals.count}</td>
+                <td className="py-3.5 px-5 text-right font-mono tabular-nums">{totals.units}</td>
+                <td className="py-3.5 px-5 text-right font-mono tabular-nums">{formatRupiah(totals.purchase)}</td>
+                <td className="py-3.5 px-5 text-right font-mono tabular-nums">{formatRupiah(totals.book)}</td>
               </tr>
             </tbody>
           </table>
@@ -346,7 +350,7 @@ export function GasIntegrationView({
               href={settings.spreadsheetUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0E4D57] bg-[#E6F0F2] rounded-lg hover:bg-[#d7e7ea] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#3730A3] bg-[#E0E7FF] rounded-lg hover:bg-[#d7e7ea] whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Buka Google Sheets
@@ -360,7 +364,7 @@ export function GasIntegrationView({
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-            className="flex-1 px-3.5 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+            className="flex-1 px-3.5 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
           />
           <button
             type="button"
@@ -375,7 +379,7 @@ export function GasIntegrationView({
             type="button"
             disabled={pushing || !url.trim()}
             onClick={handlePush}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" />
             {pushing ? 'Menyinkronkan...' : 'Dorong ke Spreadsheet'}
@@ -413,7 +417,7 @@ export function GasIntegrationView({
             <button
               type="button"
               onClick={() => downloadTextFile(activeFile.fileName, activeFile.code)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Unduh {activeFile.fileName}
@@ -435,7 +439,7 @@ export function GasIntegrationView({
                 }}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer transition-colors ${
                   selected
-                    ? 'bg-[#0E4D57] text-white border-[#0E4D57]'
+                    ? 'bg-[#3730A3] text-white border-[#3730A3]'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -445,11 +449,11 @@ export function GasIntegrationView({
           })}
         </div>
 
-        <div className="px-5 py-2.5 bg-[#E6F0F2]/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="px-5 py-2.5 bg-[#E0E7FF]/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-slate-800">
             <strong>{activeFile.title}</strong> — {activeFile.description}
           </span>
-          <span className="font-mono text-[11px] text-[#0E4D57]">
+          <span className="font-mono text-[11px] text-[#3730A3]">
             Buat {activeFile.gasType}: <strong>{activeFile.gasName}</strong>
           </span>
         </div>
@@ -482,8 +486,8 @@ export function GuideView() {
     },
     {
       num: '04',
-      title: 'Kelola 8 Depo & Transfer Stok Antar Depo',
-      body: 'Gunakan menu "Master 8 depo" untuk mengelola kapasitas dan penanggung jawab tiap lokasi. Untuk memindahkan AC, kendaraan, atau stok elektronik antar depo, gunakan menu "Mutasi & transfer" (alur: Menunggu Persetujuan → Disetujui → Dalam Pengiriman + Surat Jalan → Diterima, stok berpindah otomatis).',
+      title: 'Kelola DEPO & Transfer Stok Antar Depo',
+      body: 'Gunakan menu "Master DEPO" untuk mengelola kapasitas dan penanggung jawab tiap lokasi. Untuk memindahkan aset antar depo, gunakan menu "Mutasi & transfer" (alur: Menunggu Persetujuan → Disetujui → Dalam Pengiriman + Surat Jalan → Diterima, stok berpindah otomatis).',
     },
     {
       num: '05',
@@ -502,7 +506,7 @@ export function GuideView() {
       <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Panduan Penggunaan & Setup DepoAset</h2>
-          <p className="text-xs text-slate-500 mt-1">Ikuti 6 langkah singkat berikut untuk operasional penuh di 8 depo.</p>
+          <p className="text-xs text-slate-500 mt-1">Ikuti 6 langkah singkat berikut untuk operasional penuh di DEPO.</p>
         </div>
         <PWAInstallButton />
       </div>
@@ -510,7 +514,7 @@ export function GuideView() {
       <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
         {steps.map((s) => (
           <div key={s.num} className="p-6 flex gap-4">
-            <span className="text-sm font-mono font-semibold text-[#0E4D57] shrink-0 pt-0.5">
+            <span className="text-sm font-mono font-semibold text-[#3730A3] shrink-0 pt-0.5">
               {s.num}
             </span>
             <div>
@@ -532,6 +536,7 @@ export function SettingsView({
   users,
   depots,
   onUpdateAccess,
+  onDeleteUser,
 }: {
   settings: AppSettings;
   onSaveSettings: (next: AppSettings) => void;
@@ -539,9 +544,25 @@ export function SettingsView({
   users: UserProfile[];
   depots: Depot[];
   onUpdateAccess: (userId: string, role: UserRole, assignedDepotId: string, displayName: string) => Promise<void>;
+  onDeleteUser: (user: UserProfile) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<AppSettings>(settings);
+  const [draftDepots, setDraftDepots] = useState<Record<string, string>>({});
+  const [draftRoles, setDraftRoles] = useState<Record<string, UserRole>>({});
+  const [unlockedPendingIds, setUnlockedPendingIds] = useState<Record<string, boolean>>({});
+  const [processingUserId, setProcessingUserId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const isAdmin = profile.role === 'admin';
+  const isOwnerAdmin = profile.email === BOOTSTRAPPED_ADMIN_EMAIL;
+  const pendingUsers = users
+    .filter((u) => u.role === 'pending')
+    .sort((a, b) => {
+      const ta = a.createdAt?.toMillis?.() ?? a.updatedAt?.toMillis?.() ?? 0;
+      const tb = b.createdAt?.toMillis?.() ?? b.updatedAt?.toMillis?.() ?? 0;
+      return tb - ta;
+    });
+  const managedUsers = users.filter((u) => u.role !== 'pending');
 
   const qrToggleList: { key: keyof QRLabelFields; label: string }[] = [
     { key: 'category', label: 'Kategori' },
@@ -568,6 +589,7 @@ export function SettingsView({
               type="text"
               value={draft.orgName}
               onChange={(e) => setDraft({ ...draft, orgName: e.target.value })}
+              placeholder="Masukkan nama organisasi"
               className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
             />
           </div>
@@ -630,7 +652,7 @@ export function SettingsView({
                         qrFields: { ...draft.qrFields, [item.key]: e.target.checked },
                       })
                     }
-                    className="rounded border-slate-300 text-[#0E4D57]"
+                    className="rounded border-slate-300 text-[#3730A3]"
                   />
                   {item.label}
                 </label>
@@ -639,7 +661,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => onSaveSettings(draft)}
-              className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer"
             >
               Simpan pengaturan
             </button>
@@ -649,68 +671,270 @@ export function SettingsView({
           <div className="md:col-span-4 border border-dashed border-slate-300 rounded-xl p-4 flex flex-col items-center text-center bg-slate-50/50">
             <p className="text-[10px] font-medium text-slate-400 mb-2">Pratinjau Label</p>
             <div className="bg-white border border-slate-300 rounded-lg p-3 w-full max-w-[190px] flex flex-col items-center">
-              <QRCodeSVG value="DEPOASET|AST-AC-001" size={76} level="M" />
-              <p className="text-xs font-mono font-semibold text-slate-900 mt-2">AST-AC-001</p>
-              <p className="text-[11px] font-medium text-slate-800">AC Split Daikin 2 PK</p>
-              {draft.qrFields.category && <p className="text-[10px] text-slate-500">AC</p>}
-              {draft.qrFields.location && <p className="text-[10px] text-slate-500">Depo Jakarta · Lt. 2</p>}
-              {draft.qrFields.serial && <p className="text-[10px] font-mono text-slate-500">DKN-24-88211</p>}
-              {draft.qrFields.price && <p className="text-[10px] font-mono text-slate-600">Rp 9.600.000</p>}
-              {draft.qrFields.condition && <p className="text-[10px] text-emerald-700 font-medium">Kondisi: Baik</p>}
+              <QRCodeSVG value="DEPOASET|AST-IT-001" size={76} level="M" />
+              <p className="text-xs font-mono font-semibold text-slate-900 mt-2">AST-IT-001</p>
+              <p className="text-[11px] font-medium text-slate-800">Laptop Operasional</p>
+              {draft.qrFields.category && <p className="text-[10px] text-slate-500">Peralatan IT</p>}
+              {draft.qrFields.location && <p className="text-[10px] text-slate-500">DEPO · Ruang Admin</p>}
+              {draft.qrFields.brand && <p className="text-[10px] text-slate-500">Merek: Lenovo</p>}
+              {draft.qrFields.model && <p className="text-[10px] text-slate-500">ThinkPad E14</p>}
+              {draft.qrFields.serial && <p className="text-[10px] font-mono text-slate-500">SN-2025-00142</p>}
+              {draft.qrFields.price && <p className="text-[10px] font-mono text-slate-600">Rp 12.500.000</p>}
+              {draft.qrFields.condition && <p className="text-[10px] text-emerald-700 font-medium">Kondisi: Baik-Digunakan</p>}
+              {draft.qrFields.pic && <p className="text-[10px] text-slate-500">PIC: Admin Depo</p>}
+              {draft.qrFields.purchaseDate && <p className="text-[10px] text-slate-500">Beli: 2025-01-15</p>}
+              {draft.qrFields.warrantyUntil && <p className="text-[10px] text-slate-500">Garansi: 2027-01-15</p>}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Team RBAC access (Admin) */}
-      {isAdmin && users.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200">
-            <h2 className="text-sm font-semibold text-slate-900">Pengguna & hak akses 8 depo</h2>
+      {/* Team RBAC & Pending Approval Queue (Admin) */}
+      {isAdmin && (
+        <div className="space-y-4">
+          {/* Pending approval requests */}
+          <div className="bg-white border border-amber-200 rounded-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-amber-200 bg-amber-50/70 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Permintaan akses menunggu ACC ({pendingUsers.length})
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Setiap orang yang login dengan Google akan masuk ke daftar ini sebelum bisa membuka data DEPO.
+                </p>
+              </div>
+            </div>
+            {pendingUsers.length === 0 ? (
+              <div className="px-6 py-5 text-xs text-slate-500">
+                Belum ada permintaan akses baru saat ini. Bagikan tautan aplikasi kepada tim — setelah mereka login Google, nama dan emailnya akan muncul di sini untuk Anda ACC.
+              </div>
+            ) : (
+              <div className="divide-y divide-indigo-100/80">
+                {pendingUsers.map((u) => {
+                  const chosenDepot = draftDepots[u.id] || depots[0]?.id || u.assignedDepotId;
+                  const chosenRole: UserRole = draftRoles[u.id] || 'viewer';
+                  const isUnlocked = Boolean(unlockedPendingIds[u.id]);
+                  const isProcessing = processingUserId === u.id;
+                  return (
+                    <div
+                      key={u.id}
+                      className="px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 truncate">{u.displayName}</p>
+                        <p className="text-xs font-mono text-slate-500 truncate">
+                          {u.email || 'Email tidak tersedia'}
+                        </p>
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-indigo-800/80 font-mono tabular-nums">
+                          <Clock className="w-3 h-3 text-indigo-600 shrink-0" />
+                          <span>
+                            Diminta: {formatTimestampID(u.createdAt || u.updatedAt)}
+                          </span>
+                        </p>
+                      </div>
+
+                      {!isUnlocked ? (
+                        <div className="shrink-0">
+                          <SlideToConfirm
+                            label="Geser untuk konfirmasi & pilih peran"
+                            confirmedLabel="Terbuka — pilih peran"
+                            onConfirm={() =>
+                              setUnlockedPendingIds((prev) => ({ ...prev, [u.id]: true }))
+                            }
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 p-2 rounded-2xl bg-indigo-50/80 border border-indigo-200/70 backdrop-blur-md">
+                          <select
+                            aria-label={`Peran / status untuk ${u.displayName}`}
+                            value={chosenRole}
+                            onChange={(e) =>
+                              setDraftRoles((prev) => ({
+                                ...prev,
+                                [u.id]: e.target.value as UserRole,
+                              }))
+                            }
+                            className="border border-white/90 rounded-xl px-2.5 py-1.5 text-xs font-medium bg-white/90 text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                          >
+                            <option value="viewer">Peninjau (View)</option>
+                            <option value="depot_manager">Manajer Depo</option>
+                            <option value="admin">Admin Pusat</option>
+                            <option value="rejected">Tolak Akses</option>
+                          </select>
+                          <select
+                            aria-label={`Depo tugas untuk ${u.displayName}`}
+                            value={chosenDepot}
+                            disabled={chosenRole === 'rejected'}
+                            onChange={(e) =>
+                              setDraftDepots((prev) => ({ ...prev, [u.id]: e.target.value }))
+                            }
+                            className="border border-white/90 rounded-xl px-2.5 py-1.5 text-xs bg-white/90 text-slate-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                          >
+                            {depots.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={async () => {
+                              setProcessingUserId(u.id);
+                              try {
+                                await onUpdateAccess(u.id, chosenRole, chosenDepot, u.displayName);
+                                setUnlockedPendingIds((prev) => {
+                                  const next = { ...prev };
+                                  delete next[u.id];
+                                  return next;
+                                });
+                              } finally {
+                                setProcessingUserId(null);
+                              }
+                            }}
+                            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl cursor-pointer whitespace-nowrap disabled:opacity-60 transition-all ${
+                              chosenRole === 'rejected'
+                                ? 'text-white bg-red-600 hover:bg-red-700'
+                                : 'liquid-btn'
+                            }`}
+                          >
+                            {isProcessing
+                              ? 'Memproses...'
+                              : chosenRole === 'rejected'
+                                ? 'Tolak Permintaan'
+                                : 'Terapkan ACC'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() =>
+                              setUnlockedPendingIds((prev) => {
+                                const next = { ...prev };
+                                delete next[u.id];
+                                return next;
+                              })
+                            }
+                            className="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white/80 hover:bg-white border border-slate-200/80 rounded-xl cursor-pointer whitespace-nowrap"
+                          >
+                            Kunci lagi
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="py-2.5 px-5">Pengguna</th>
-                  <th className="py-2.5 px-5">Peran</th>
-                  <th className="py-2.5 px-5">Depo Tugas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-3 px-5 font-medium text-slate-900">
-                      {u.displayName} {u.id === profile.id && <span className="text-slate-400">(Anda)</span>}
-                    </td>
-                    <td className="py-3 px-5">
-                      <select
-                        disabled={u.id === profile.id}
-                        value={u.role}
-                        onChange={(e) => void onUpdateAccess(u.id, e.target.value as UserRole, u.assignedDepotId, u.displayName)}
-                        className="border border-slate-200 rounded-md px-2 py-1 bg-white disabled:bg-slate-50"
-                      >
-                        <option value="admin">Admin Pusat</option>
-                        <option value="depot_manager">Manajer Depo</option>
-                        <option value="viewer">Peninjau</option>
-                      </select>
-                    </td>
-                    <td className="py-3 px-5">
-                      <select
-                        value={u.assignedDepotId}
-                        onChange={(e) => void onUpdateAccess(u.id, u.role, e.target.value, u.displayName)}
-                        className="border border-slate-200 rounded-md px-2 py-1 bg-white"
-                      >
-                        {depots.map((d) => (
-                          <option key={d.id} value={d.id}>{d.name}</option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+
+          {managedUsers.length > 0 && (
+            <div className="liquid-glass rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-indigo-200/45 bg-white/40 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-indigo-950">Pengguna & hak akses DEPO</h2>
+                <span className="text-[11px] font-medium text-indigo-900/70">
+                  Hapus pengguna aktif khusus untuk Admin Pusat
+                </span>
+              </div>
+              <div className="overflow-x-auto px-3 pb-2">
+                <table className="glossy-bubble-table text-left text-xs">
+                  <thead>
+                    <tr className="glossy-bubble-head text-[11px] font-semibold uppercase tracking-wide text-indigo-900/75">
+                      <th className="py-3 px-5">Pengguna</th>
+                      <th className="py-3 px-5">Peran / Status</th>
+                      <th className="py-3 px-5">Depo Tugas</th>
+                      {isOwnerAdmin && <th className="py-3 px-5 text-right">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {managedUsers.map((u) => {
+                      const canDelete =
+                        isOwnerAdmin && u.id !== profile.id && u.email !== BOOTSTRAPPED_ADMIN_EMAIL;
+                      const isConfirming = confirmDeleteId === u.id;
+                      const isDeleting = deletingUserId === u.id;
+                      return (
+                        <tr key={u.id} className="glossy-bubble-row">
+                          <td className="py-3.5 px-5">
+                            <p className="font-semibold text-slate-900">
+                              {u.displayName} {u.id === profile.id && <span className="text-indigo-500/75 font-normal">(Anda)</span>}
+                            </p>
+                            {u.email && <p className="text-[11px] font-mono text-slate-500 mt-0.5">{u.email}</p>}
+                          </td>
+                          <td className="py-3.5 px-5">
+                            <select
+                              disabled={u.id === profile.id}
+                              value={u.role}
+                              onChange={(e) => void onUpdateAccess(u.id, e.target.value as UserRole, u.assignedDepotId, u.displayName)}
+                              className="border border-white/90 rounded-xl px-2.5 py-1.5 bg-white/85 backdrop-blur-md text-slate-800 disabled:bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shadow-[inset_0_1px_2px_rgba(49,46,129,0.06)]"
+                            >
+                              <option value="admin">Admin Pusat</option>
+                              <option value="depot_manager">Manajer Depo</option>
+                              <option value="viewer">Peninjau</option>
+                              <option value="pending">Menunggu ACC</option>
+                              <option value="rejected">Ditolak</option>
+                            </select>
+                          </td>
+                          <td className="py-3.5 px-5">
+                            <select
+                              value={u.assignedDepotId}
+                              onChange={(e) => void onUpdateAccess(u.id, u.role, e.target.value, u.displayName)}
+                              className="border border-white/90 rounded-xl px-2.5 py-1.5 bg-white/85 backdrop-blur-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 shadow-[inset_0_1px_2px_rgba(49,46,129,0.06)]"
+                            >
+                              {depots.map((d) => (
+                                <option key={d.id} value={d.id}>{d.name}</option>
+                              ))}
+                            </select>
+                          </td>
+                          {isOwnerAdmin && (
+                            <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                              {!canDelete ? (
+                                <span className="text-[11px] font-medium text-indigo-900/50">Admin utama</span>
+                              ) : isConfirming ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={async () => {
+                                      setDeletingUserId(u.id);
+                                      try {
+                                        await onDeleteUser(u);
+                                        setConfirmDeleteId(null);
+                                      } finally {
+                                        setDeletingUserId(null);
+                                      }
+                                    }}
+                                    className="px-2.5 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-xl cursor-pointer"
+                                  >
+                                    {isDeleting ? 'Menghapus...' : 'Ya, hapus'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="px-2.5 py-1 text-[11px] font-medium text-slate-600 bg-white/85 hover:bg-white rounded-xl cursor-pointer border border-slate-200/80"
+                                  >
+                                    Batal
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(u.id)}
+                                  className="glossy-action-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-red-700 rounded-xl cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  Hapus
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

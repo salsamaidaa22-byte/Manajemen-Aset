@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Edit3, MapPin, Plus, X } from 'lucide-react';
+import { ArrowRight, Edit3, MapPin, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import type { Asset, Depot } from '../types';
 import { formatCompactRupiah, formatNumber } from '../lib/format';
+import { SEED_DEPOTS } from '../lib/seedData';
+import { ScrollReveal, SpotlightCard } from './GlassEffects';
 
 interface DepotsViewProps {
   depots: Depot[];
@@ -21,6 +23,8 @@ interface DepotsViewProps {
       isActive: boolean;
     },
   ) => Promise<void>;
+  onSyncMasterDepots?: () => Promise<void>;
+  onDeleteDepot?: (depot: Depot) => Promise<void>;
 }
 
 const EMPTY_FORM = {
@@ -40,11 +44,15 @@ export function DepotsView({
   isAdmin,
   onInspectDepot,
   onSaveDepot,
+  onSyncMasterDepots,
+  onDeleteDepot,
 }: DepotsViewProps) {
+  const canonicalIds = useMemo(() => new Set(SEED_DEPOTS.map((d) => d.id)), []);
   const [editing, setEditing] = useState<Depot | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [formError, setFormError] = useState('');
 
   const depotStats = useMemo(() => {
@@ -116,14 +124,34 @@ export function DepotsView({
           </p>
         </div>
         {isAdmin && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Tambah Depo
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onSyncMasterDepots && (
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={async () => {
+                  setSyncing(true);
+                  try {
+                    await onSyncMasterDepots();
+                  } finally {
+                    setSyncing(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-indigo-800 bg-white/75 backdrop-blur-md border border-indigo-200/70 hover:bg-white disabled:opacity-60 rounded-xl transition-all cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                {syncing ? 'Menyinkronkan...' : 'Terapkan 9 DEPO Spreadsheet'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium liquid-btn rounded-xl cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Depo
+            </button>
+          </div>
         )}
       </div>
 
@@ -135,16 +163,18 @@ export function DepotsView({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {depots.map((d) => {
+          {depots.map((d, idx) => {
             const st = depotStats.get(d.id) || { units: 0, value: 0, entries: 0, byCat: {} };
             const pct = Math.min(100, Math.round((st.units / Math.max(1, d.capacityTarget)) * 100));
+            const delay = (idx % 5) as 0 | 1 | 2 | 3 | 4;
             return (
-              <div
-                key={d.id}
-                className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-3">
+              <ScrollReveal key={d.id} delay={delay}>
+                <SpotlightCard
+                  liquid
+                  className="p-5 flex flex-col justify-between h-full transition-transform duration-200 hover:-translate-y-0.5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-3">
                     <div className="min-w-0">
                       <p className="text-xs font-mono text-slate-500">
                         {d.code} · {d.isActive ? 'Aktif' : 'Nonaktif'}
@@ -154,14 +184,26 @@ export function DepotsView({
                       </h3>
                     </div>
                     {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => openEdit(d)}
-                        title="Edit depo"
-                        className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer shrink-0"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(d)}
+                          title="Edit depo"
+                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        {onDeleteDepot && !canonicalIds.has(d.id) && (
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteDepot(d)}
+                            title="Hapus depo duplikat"
+                            className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -191,18 +233,23 @@ export function DepotsView({
                         {st.units}/{d.capacityTarget} ({pct}%)
                       </span>
                     </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-2 bg-indigo-100/80 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#0E4D57] rounded-full"
+                        className="h-full bg-gradient-to-r from-indigo-600 to-blue-500 rounded-full transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="mt-3.5 text-xs text-slate-500 space-y-0.5">
+                  <div className="mt-3.5 text-xs text-slate-600 space-y-0.5">
                     <p className="truncate">PJ: {d.managerName}</p>
                     <p className="truncate">
-                      AC: {st.byCat.AC || 0} · Knd: {st.byCat.Kendaraan || 0} · Elk: {st.byCat.Elektronik || 0}
+                      {Object.entries(st.byCat).length > 0
+                        ? Object.entries(st.byCat)
+                            .slice(0, 3)
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(' · ')
+                        : 'Belum ada aset'}
                     </p>
                   </div>
                 </div>
@@ -210,12 +257,13 @@ export function DepotsView({
                 <button
                   type="button"
                   onClick={() => onInspectDepot(d.id)}
-                  className="mt-4 pt-3 border-t border-slate-100 w-full flex items-center justify-between text-xs font-medium text-[#0E4D57] hover:text-[#0A3A42] cursor-pointer"
+                  className="mt-4 pt-3 border-t border-indigo-200/50 w-full flex items-center justify-between text-xs font-medium text-indigo-800 hover:text-indigo-950 cursor-pointer"
                 >
                   <span>Lihat inventaris depo</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
-              </div>
+              </SpotlightCard>
+              </ScrollReveal>
             );
           })}
         </div>
@@ -253,7 +301,7 @@ export function DepotsView({
                     placeholder="DPO-YGY"
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                   />
                 </div>
                 <div>
@@ -265,7 +313,7 @@ export function DepotsView({
                     placeholder="Depo Yogyakarta"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                   />
                 </div>
               </div>
@@ -278,7 +326,7 @@ export function DepotsView({
                     maxLength={80}
                     value={form.city}
                     onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                   />
                 </div>
                 <div>
@@ -289,7 +337,7 @@ export function DepotsView({
                     maxLength={80}
                     value={form.region}
                     onChange={(e) => setForm({ ...form, region: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                   />
                 </div>
               </div>
@@ -302,7 +350,7 @@ export function DepotsView({
                     maxLength={100}
                     value={form.managerName}
                     onChange={(e) => setForm({ ...form, managerName: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                   />
                 </div>
                 <div>
@@ -314,7 +362,7 @@ export function DepotsView({
                     required
                     value={form.capacityTarget}
                     onChange={(e) => setForm({ ...form, capacityTarget: Number(e.target.value) })}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                   />
                 </div>
               </div>
@@ -325,7 +373,7 @@ export function DepotsView({
                   maxLength={240}
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
                 />
               </div>
               <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -333,7 +381,7 @@ export function DepotsView({
                   type="checkbox"
                   checked={form.isActive}
                   onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                  className="rounded border-slate-300 text-[#0E4D57]"
+                  className="rounded border-slate-300 text-[#3730A3]"
                 />
                 Depo beroperasi aktif
               </label>
@@ -348,7 +396,7 @@ export function DepotsView({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] disabled:opacity-60 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-60 rounded-lg cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Depo'}
                 </button>

@@ -1,3 +1,5 @@
+import type { AssetAction, AssetCondition } from '../types';
+
 export interface QRLabelFields {
   category: boolean;
   location: boolean;
@@ -17,6 +19,7 @@ export interface AssetMetaExtra {
   picName: string;
   warrantyUntil: string;
   photoDataUrl?: string;
+  action?: AssetAction;
 }
 
 export interface LoanRecord {
@@ -41,6 +44,7 @@ export interface OpnameItemResult {
   assetName: string;
   depotId: string;
   result: 'Ada' | 'Tidak ada';
+  condition?: AssetCondition;
 }
 
 export interface OpnameSession {
@@ -118,7 +122,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  orgName: 'DepoAset Nusantara (8 Depo)',
+  orgName: '',
   assetCodePrefix: 'AST',
   defaultUsefulLifeYears: 5,
   warrantyReminderDays: 30,

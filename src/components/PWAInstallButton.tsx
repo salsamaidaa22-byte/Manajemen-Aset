@@ -13,7 +13,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={() => void install()}
-        className={`inline-flex items-center gap-1.5 rounded-lg bg-[#0E4D57] hover:bg-[#0A3A42] text-white font-medium transition-colors cursor-pointer whitespace-nowrap ${
+        className={`inline-flex items-center gap-1.5 rounded-lg bg-[#3730A3] hover:bg-[#312E81] text-white font-medium transition-colors cursor-pointer whitespace-nowrap ${
           compact ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-xs'
         }`}
       >
@@ -29,7 +29,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#0E4D57] bg-[#E6F0F2] hover:bg-[#d7e7ea] rounded-lg cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#3730A3] bg-[#E0E7FF] hover:bg-[#d7e7ea] rounded-lg cursor-pointer whitespace-nowrap"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           Pasang di iOS
@@ -56,7 +56,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-lg bg-[#0E4D57] hover:bg-[#0A3A42] py-2 text-xs font-medium text-white cursor-pointer"
+                className="mt-5 w-full rounded-lg bg-[#3730A3] hover:bg-[#312E81] py-2 text-xs font-medium text-white cursor-pointer"
               >
                 Mengerti
               </button>

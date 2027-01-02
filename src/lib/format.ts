@@ -1,7 +1,7 @@
 import type { Timestamp } from 'firebase/firestore';
 import type {
   Asset,
-  AssetCondition,
+  AssetAction,
   AssetStatus,
   Depot,
   MaintenanceStatus,
@@ -64,16 +64,37 @@ export function isDateUpcomingOrOverdue(dateStr: string, withinDays = 30): 'over
   return 'ok';
 }
 
-export function conditionTextClass(condition: AssetCondition): string {
+export function conditionTextClass(condition: string): string {
   switch (condition) {
+    case 'Baik-Digunakan':
     case 'Baik':
       return 'text-emerald-700';
+    case 'Baik - Jarang digunakan':
+      return 'text-sky-700';
+    case 'Rusak-Perbaiki':
     case 'Perlu Servis':
-      return 'text-amber-700';
     case 'Rusak Ringan':
-      return 'text-orange-700';
+      return 'text-amber-700';
+    case 'Tidak Layak':
     case 'Rusak Berat':
       return 'text-red-700';
+    default:
+      return 'text-slate-600';
+  }
+}
+
+export function actionSelectClass(action: AssetAction | string): string {
+  switch (action) {
+    case 'Perbaiki':
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+    case 'Jual':
+      return 'border-sky-200 bg-sky-50 text-sky-800';
+    case 'Scraping':
+      return 'border-red-200 bg-red-50 text-red-800';
+    case 'Mutasi':
+      return 'border-[#3730A3]/30 bg-[#E0E7FF] text-[#3730A3]';
+    default:
+      return 'border-slate-200 bg-white text-slate-600';
   }
 }
 
@@ -158,11 +179,74 @@ export function parseFriendlyError(error: unknown): string {
     if (raw.includes('popup-closed-by-user')) {
       return 'Jendela masuk Google ditutup sebelum selesai.';
     }
+    if (raw.includes('auth/invalid-credential') || raw.includes('auth/wrong-password') || raw.includes('auth/user-not-found')) {
+      return 'Email atau password tidak sesuai. Periksa kembali atau pilih Create Account jika belum punya akun.';
+    }
+    if (raw.includes('auth/email-already-in-use')) {
+      return 'Email ini sudah terdaftar. Silakan masuk melalui tab Masuk.';
+    }
+    if (raw.includes('auth/weak-password')) {
+      return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
+    }
+    if (raw.includes('auth/invalid-email')) {
+      return 'Format alamat email tidak valid.';
+    }
+    if (raw.includes('auth/too-many-requests')) {
+      return 'Terlalu banyak percobaan gagal. Mohon tunggu sebentar lalu coba lagi.';
+    }
+    if (raw.includes('auth/operation-not-allowed')) {
+      return 'Login Email/Password belum diaktifkan di Firebase Authentication. Aktifkan provider Email/Password di konsol Firebase atau gunakan Masuk dengan Google.';
+    }
+    if (raw.includes('auth/network-request-failed')) {
+      return 'Koneksi jaringan terputus. Periksa internet Anda lalu coba lagi.';
+    }
     return raw;
   }
 }
 
-export function exportAssetsToCsv(assets: Asset[], depots: Depot[]): void {
+export function extractPicFromNotes(notes?: string): string {
+  if (!notes) return '';
+  const match = notes.match(/(?:^|\|\s*)PIC:\s*([^|]+)/i);
+  return match ? match[1].trim() : '';
+}
+
+export function buildAssetQrUrl(assetCode: string): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://ais-pre-loccuzsjyl5nw6w5ymk2qo-945010732688.asia-southeast1.run.app';
+  return `${origin}/?qr=${encodeURIComponent(assetCode.trim())}`;
+}
+
+export function parseAssetCodeFromQr(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  // URL format: https://.../?qr=30000371
+  try {
+    if (/^https?:\/\//i.test(trimmed) || trimmed.includes('?qr=') || trimmed.includes('&qr=')) {
+      const normalized = trimmed.startsWith('http')
+        ? trimmed
+        : `https://local.invalid/${trimmed.replace(/^\/+/, '')}`;
+      const u = new URL(normalized);
+      const qrParam = u.searchParams.get('qr');
+      if (qrParam) return qrParam.trim().toUpperCase();
+    }
+  } catch {
+    // Fallback to non-URL parsing below
+  }
+  // Legacy pipe format: DEPOASET|AST-001|depo-sby|Nama
+  if (trimmed.toUpperCase().startsWith('DEPOASET|')) {
+    const parts = trimmed.split('|');
+    return (parts[1] || '').trim().toUpperCase();
+  }
+  return trimmed.toUpperCase();
+}
+
+export function exportAssetsToCsv(
+  assets: Asset[],
+  depots: Depot[],
+  assetMeta?: Record<string, { picName?: string }>,
+): void {
   const depotMap = new Map(depots.map((d) => [d.id, d.name]));
   const headers = [
     'Kode Aset',
@@ -171,6 +255,7 @@ export function exportAssetsToCsv(assets: Asset[], depots: Depot[]): void {
     'Merek/Model',
     'SN/Plat Nomor',
     'Depo',
+    'PIC',
     'Ruangan/Zona',
     'Jumlah',
     'Satuan',
@@ -193,6 +278,7 @@ export function exportAssetsToCsv(assets: Asset[], depots: Depot[]): void {
       a.brandModel,
       a.serialOrPlate,
       depotMap.get(a.depotId) || a.depotId,
+      assetMeta?.[a.id]?.picName || extractPicFromNotes(a.notes),
       a.roomOrZone,
       a.quantity,
       a.unit,
@@ -211,7 +297,7 @@ export function exportAssetsToCsv(assets: Asset[], depots: Depot[]): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `inventaris-8-depo-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `inventaris-depo-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

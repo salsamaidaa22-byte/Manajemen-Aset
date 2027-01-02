@@ -82,7 +82,7 @@ export function AssetPhotoCapture({
               type="button"
               disabled={busy}
               onClick={handleOpenCamera}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] disabled:opacity-60 rounded-lg cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-60 rounded-lg cursor-pointer whitespace-nowrap"
             >
               <Camera className="w-3.5 h-3.5" />
               {value ? 'Foto ulang' : 'Ambil foto'}
@@ -226,7 +226,7 @@ function LiveCameraModal({
       <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Camera className="w-4 h-4 text-[#0E4D57]" />
+            <Camera className="w-4 h-4 text-[#3730A3]" />
             <h4 className="text-sm font-semibold text-slate-900">Ambil Foto Aset</h4>
           </div>
           <button
@@ -294,7 +294,7 @@ function LiveCameraModal({
               type="button"
               disabled={!ready || Boolean(camError)}
               onClick={handleSnap}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0E4D57] hover:bg-[#0A3A42] disabled:opacity-50 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 rounded-lg cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5" />
               Jepret Foto

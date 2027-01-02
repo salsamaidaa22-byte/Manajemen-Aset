@@ -241,7 +241,7 @@ export function TransfersView({
           <button
             type="button"
             onClick={() => openNewModal()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             Ajukan Permintaan / Transfer
@@ -256,7 +256,7 @@ export function TransfersView({
             <Truck className="w-7 h-7 text-slate-300 mx-auto mb-2" />
             <p className="text-sm font-medium text-slate-700">Belum ada riwayat transfer pada filter ini</p>
             <p className="text-xs text-slate-500 mt-1">
-              Ajukan permintaan stok dari depo lain atau kirim transfer langsung antar 8 depo.
+              Ajukan permintaan stok dari depo lain atau kirim transfer langsung antar DEPO.
             </p>
           </div>
         ) : (
@@ -315,7 +315,7 @@ export function TransfersView({
                             setActionInput('');
                             setActionState({ transfer: t, mode: 'approve' });
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap"
                         >
                           <Check className="w-3.5 h-3.5" />
                           Setujui
@@ -340,7 +340,7 @@ export function TransfersView({
                           setActionInput('');
                           setActionState({ transfer: t, mode: 'ship' });
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer whitespace-nowrap"
                       >
                         <Truck className="w-3.5 h-3.5" />
                         Kirim Barang
@@ -412,7 +412,7 @@ export function TransfersView({
                       onClick={() => setRequestType(type)}
                       className={`py-2 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
                         requestType === type
-                          ? 'bg-[#E6F0F2] border-[#0E4D57] text-[#0E4D57]'
+                          ? 'bg-[#E0E7FF] border-[#3730A3] text-[#3730A3]'
                           : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                       }`}
                     >
@@ -516,7 +516,7 @@ export function TransfersView({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] disabled:opacity-60 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-60 rounded-lg cursor-pointer"
                 >
                   {submitting ? 'Mengirim...' : 'Kirim Pengajuan'}
                 </button>
@@ -556,7 +556,7 @@ export function TransfersView({
                   }
                   value={actionInput}
                   onChange={(e) => setActionInput(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
                 />
               </div>
               {actionState.mode === 'receive' && (
@@ -580,7 +580,7 @@ export function TransfersView({
                       ? 'bg-red-700 hover:bg-red-800'
                       : actionState.mode === 'receive'
                         ? 'bg-emerald-700 hover:bg-emerald-800'
-                        : 'bg-[#0E4D57] hover:bg-[#0A3A42]'
+                        : 'bg-[#3730A3] hover:bg-[#312E81]'
                   }`}
                 >
                   {actionBusy ? 'Memproses...' : 'Konfirmasi'}

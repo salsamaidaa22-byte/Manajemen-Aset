@@ -56,7 +56,7 @@ service cloud.firestore {
     }
 
     function isWorkspaceUser() {
-      return isAdmin() || (isSignedIn() && hasUserProfile() && userDoc().role in ['admin', 'depot_manager', 'viewer']);
+      return isAdmin() || (isVerifiedUser() && hasUserProfile() && userDoc().role in ['admin', 'depot_manager', 'viewer']);
     }
 
     function isOptDateStr(val) {
@@ -75,7 +75,7 @@ service cloud.firestore {
       return data.keys().hasAll(['displayName', 'role', 'assignedDepotId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['displayName', 'role', 'assignedDepotId', 'createdAt', 'updatedAt'])
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
-        && data.role in ['admin', 'depot_manager', 'viewer']
+        && data.role in ['admin', 'depot_manager', 'viewer', 'pending', 'rejected']
         && isValidId(data.assignedDepotId)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -119,14 +119,22 @@ service cloud.firestore {
         ])
         && data.assetCode is string && data.assetCode.size() >= 3 && data.assetCode.size() <= 32 && data.assetCode.matches('^[A-Z0-9-]+$')
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
-        && data.category in ['AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur']
+        && data.category in [
+          'AUC', 'LVA', 'LVA Eoy', 'Kendaraan Leasing',
+          'Kendaraan Non Leasing > 2R', 'Kendaraan Non Leasing R2',
+          'Peralatan IT', 'Peralatan Kantor', 'Prasarana dan Instalasi', 'Tanah',
+          'AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur'
+        ]
         && data.brandModel is string && data.brandModel.size() <= 100
         && data.serialOrPlate is string && data.serialOrPlate.size() <= 60
         && isValidId(data.depotId)
         && data.roomOrZone is string && data.roomOrZone.size() <= 80
         && data.quantity is int && data.quantity >= 1 && data.quantity <= 100000
         && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
-        && data.condition in ['Baik', 'Perlu Servis', 'Rusak Ringan', 'Rusak Berat']
+        && data.condition in [
+          'Baik-Digunakan', 'Baik - Jarang digunakan', 'Rusak-Perbaiki', 'Tidak Layak',
+          'Baik', 'Perlu Servis', 'Rusak Ringan', 'Rusak Berat'
+        ]
         && data.status in ['Aktif', 'Dalam Transfer', 'Perbaikan', 'Nonaktif']
         && isOptDateStr(data.purchaseDate)
         && data.purchaseValue is number && data.purchaseValue >= 0 && data.purchaseValue <= 100000000000
@@ -135,6 +143,52 @@ service cloud.firestore {
         && isValidId(data.ownerId)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidArchivedAsset(data) {
+      return data.keys().hasAll([
+          'originalAssetId', 'assetCode', 'name', 'category', 'brandModel', 'serialOrPlate',
+          'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status',
+          'purchaseDate', 'purchaseValue', 'nextServiceDate', 'notes',
+          'ownerId', 'deletedBy', 'deletedByName', 'deletedAt', 'expiresAt'
+        ])
+        && data.keys().hasOnly([
+          'originalAssetId', 'assetCode', 'name', 'category', 'brandModel', 'serialOrPlate',
+          'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status',
+          'purchaseDate', 'purchaseValue', 'nextServiceDate', 'notes',
+          'ownerId', 'deletedBy', 'deletedByName', 'deletedAt', 'expiresAt'
+        ])
+        && isValidId(data.originalAssetId)
+        && data.assetCode is string && data.assetCode.size() >= 3 && data.assetCode.size() <= 32 && data.assetCode.matches('^[A-Z0-9-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category in [
+          'AUC', 'LVA', 'LVA Eoy', 'Kendaraan Leasing',
+          'Kendaraan Non Leasing > 2R', 'Kendaraan Non Leasing R2',
+          'Peralatan IT', 'Peralatan Kantor', 'Prasarana dan Instalasi', 'Tanah',
+          'AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur'
+        ]
+        && data.brandModel is string && data.brandModel.size() <= 100
+        && data.serialOrPlate is string && data.serialOrPlate.size() <= 60
+        && isValidId(data.depotId)
+        && data.roomOrZone is string && data.roomOrZone.size() <= 80
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && data.condition in [
+          'Baik-Digunakan', 'Baik - Jarang digunakan', 'Rusak-Perbaiki', 'Tidak Layak',
+          'Baik', 'Perlu Servis', 'Rusak Ringan', 'Rusak Berat'
+        ]
+        && data.status in ['Aktif', 'Dalam Transfer', 'Perbaikan', 'Nonaktif']
+        && isOptDateStr(data.purchaseDate)
+        && data.purchaseValue is number && data.purchaseValue >= 0 && data.purchaseValue <= 100000000000
+        && isOptDateStr(data.nextServiceDate)
+        && data.notes is string && data.notes.size() <= 500
+        && isValidId(data.ownerId)
+        && isValidId(data.deletedBy)
+        && data.deletedByName is string && data.deletedByName.size() >= 1 && data.deletedByName.size() <= 100
+        && data.deletedAt is timestamp
+        && data.expiresAt is timestamp
+        && data.expiresAt > data.deletedAt
+        && data.expiresAt <= data.deletedAt + duration.value(31, 'd');
     }
 
     function isValidTransfer(data) {
@@ -155,7 +209,12 @@ service cloud.firestore {
         && isValidId(data.assetId)
         && data.assetCode is string && data.assetCode.size() >= 3 && data.assetCode.size() <= 32
         && data.assetName is string && data.assetName.size() >= 2 && data.assetName.size() <= 120
-        && data.assetCategory in ['AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur']
+        && data.assetCategory in [
+          'AUC', 'LVA', 'LVA Eoy', 'Kendaraan Leasing',
+          'Kendaraan Non Leasing > 2R', 'Kendaraan Non Leasing R2',
+          'Peralatan IT', 'Peralatan Kantor', 'Prasarana dan Instalasi', 'Tanah',
+          'AC', 'Kendaraan', 'Elektronik', 'Alat Gudang', 'Furnitur'
+        ]
         && data.quantity is int && data.quantity >= 1 && data.quantity <= 100000
         && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
         && isValidId(data.fromDepotId)
@@ -214,20 +273,20 @@ service cloud.firestore {
         && incoming().grantedBy == request.auth.uid
         && incoming().grantedAt == request.time;
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isBootstrappedAdmin() && isValidId(userId) && userId != request.auth.uid;
     }
 
     // ---------- /users ----------
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
       allow list: if isAdmin();
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && userId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || incoming().role == 'viewer');
+        && (isAdmin() || incoming().role == 'pending');
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isValidUserProfile(incoming())
@@ -237,20 +296,20 @@ service cloud.firestore {
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'assignedDepotId', 'updatedAt']))
           || (userId == request.auth.uid && incoming().role == existing().role && incoming().assignedDepotId == existing().assignedDepotId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
         );
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isBootstrappedAdmin() && isValidId(userId) && userId != request.auth.uid;
 
       // Isolated PII subcollection
       match /private/{docId} {
         allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (userId == request.auth.uid || isAdmin());
         allow list: if false;
-        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid
           && isValidPrivateContact(incoming())
           && incoming().updatedAt == request.time;
         allow update: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && userId == request.auth.uid
           && isValidPrivateContact(incoming())
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
-        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+        allow delete: if isBootstrappedAdmin() && isValidId(userId) && isValidId(docId) && userId != request.auth.uid;
       }
     }
 
@@ -318,7 +377,33 @@ service cloud.firestore {
               && incoming().quantity <= existing().quantity
               && incoming().diff(existing()).affectedKeys().hasOnly(['depotId', 'roomOrZone', 'status', 'updatedAt']))
         );
-      allow delete: if isAdmin() && isValidId(assetId);
+      allow delete: if isVerifiedUser() && isValidId(assetId) && (
+        isAdmin()
+        || (isDepotManager() && existing().depotId == userDepotId())
+      );
+    }
+
+    // ---------- /archivedAssets (30-day retention, Admin & Depot Manager only) ----------
+    match /archivedAssets/{archiveId} {
+      allow get: if isVerifiedUser() && isValidId(archiveId) && (
+        isAdmin()
+        || (isDepotManager() && existing().depotId == userDepotId())
+      );
+      allow list: if isVerifiedUser() && (
+        isAdmin()
+        || (isDepotManager() && existing().depotId == userDepotId())
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(archiveId)
+        && isValidArchivedAsset(incoming())
+        && incoming().deletedBy == request.auth.uid
+        && incoming().deletedAt == request.time
+        && (isAdmin() || (isDepotManager() && incoming().depotId == userDepotId()));
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(archiveId) && (
+        isAdmin()
+        || (isDepotManager() && existing().depotId == userDepotId())
+      );
     }
 
     // ---------- /transfers ----------
@@ -441,7 +526,7 @@ service cloud.firestore {
 
     // ---------- /meta (seed sentinel) ----------
     match /meta/{docId} {
-      allow get: if isSignedIn() && isValidId(docId);
+      allow get: if isWorkspaceUser() && isValidId(docId);
       allow list: if false;
       allow create: if isAdmin() && isValidId(docId) && isValidSeedMarker(incoming())
         && incoming().seededBy == request.auth.uid

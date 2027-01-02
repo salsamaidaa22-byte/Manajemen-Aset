@@ -6,7 +6,7 @@
  * 1. Buka Google Sheets baru (https://sheets.new) -> Ekstensi -> Apps Script.
  * 2. Buat file Script baru bernama "Setup" (tanpa .gs), lalu tempel kode ini.
  * 3. Pilih fungsi "setupDatabase" di toolbar atas -> klik Jalankan (Run).
- *    (Opsional: jalankan "seedSampleData" untuk mengisi contoh 8 depo & aset.)
+ *    (Opsional: jalankan "seedSampleData" untuk mengisi contoh DEPO & aset.)
  */
 
 const DB_SCHEMAS = {
@@ -16,7 +16,7 @@ const DB_SCHEMAS = {
   ],
   Aset: [
     'id', 'assetCode', 'name', 'category', 'brandModel', 'serialOrPlate',
-    'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status',
+    'depotId', 'roomOrZone', 'quantity', 'unit', 'condition', 'status', 'action',
     'purchaseDate', 'purchaseValue', 'usefulLifeYears', 'salvageValue',
     'bookValue', 'picName', 'warrantyUntil', 'nextServiceDate', 'notes', 'photoUrl'
   ],
@@ -58,7 +58,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Inventaris.Aset')
     .addItem('1. Setup Database (11 Tab)', 'setupDatabase')
-    .addItem('2. Isi Data Contoh 8 Depo', 'seedSampleData')
+    .addItem('2. Isi Data Contoh DEPO', 'seedSampleData')
     .addToUi();
 }
 
@@ -84,7 +84,7 @@ function setupDatabase() {
   const setSheet = ss.getSheetByName('Pengaturan');
   if (setSheet && setSheet.getLastRow() < 2) {
     setSheet.getRange(2, 1, 4, 2).setValues([
-      ['orgName', 'Inventaris.Aset (8 Depo)'],
+      ['orgName', 'Inventaris.Aset (DEPO)'],
       ['assetCodePrefix', 'AST'],
       ['defaultUsefulLifeYears', 5],
       ['qrFields', JSON.stringify({ category: true, location: true, serial: true, condition: true, price: false, pic: false })]
@@ -100,7 +100,7 @@ function setupDatabase() {
   return { ok: true, message: 'Database 11 tab Inventaris.Aset berhasil dibuat.' };
 }
 
-/** Opsional: Isi data contoh 8 depo, 4 aset awal, 1 perawatan & 1 mutasi */
+/** Opsional: Isi data contoh DEPO, 4 aset awal */
 function seedSampleData() {
   setupDatabase();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -123,13 +123,13 @@ function seedSampleData() {
   const asetSheet = ss.getSheetByName('Aset');
   if (asetSheet.getLastRow() < 2) {
     const assets = [
-      ['ast-001', 'AST-AC-001', 'AC Split Inverter 2 PK', 'AC', 'Daikin FTKC50', 'DKN-24-88211', 'depo-jkt', 'Kantor Lt. 2', 4, 'Unit', 'Baik', 'Aktif', '2024-03-14', 38400000, 5, 0, 26880000, 'Hendra Wijaya', '2027-03-14', '2027-01-18', 'Cuci rutin 3 bulan', ''],
-      ['ast-002', 'AST-KND-002', 'Truk Box Engkel Distribusi', 'Kendaraan', 'Isuzu NLR 55', 'B 9482 KXA', 'depo-jkt', 'Bay Armada 1', 1, 'Unit', 'Baik', 'Aktif', '2023-06-20', 365000000, 8, 50000000, 227187500, 'Hendra Wijaya', '2026-06-20', '2027-01-12', 'Pajak tahunan aktif', ''],
-      ['ast-003', 'AST-EL-003', 'Laptop Operasional Depo', 'Elektronik', 'Lenovo ThinkPad E14', 'PF4X9K2M', 'depo-sby', 'Ruang Admin', 6, 'Unit', 'Baik', 'Aktif', '2025-01-10', 72000000, 4, 0, 39000000, 'Fajar Nugroho', '2027-01-10', '', 'Stok operasional', ''],
-      ['ast-004', 'AST-GD-004', 'Hand Pallet Hydraulic 3 Ton', 'Alat Gudang', 'Noblift AC30', 'NBL-24-4490', 'depo-bpn', 'Area Transit', 3, 'Unit', 'Perlu Servis', 'Aktif', '2024-06-18', 14400000, 5, 0, 8640000, 'Nadia Putri', '2026-06-18', '2027-01-09', 'Cek roda nilon', '']
+      ['ast-001', 'AST-AC-001', 'AC Split Inverter 2 PK', 'Peralatan Kantor', 'Daikin FTKC50', 'DKN-24-88211', 'depo-jkt', 'Kantor Lt. 2', 4, 'Unit', 'Baik-Digunakan', 'Aktif', 'None', '2024-03-14', 38400000, 5, 0, 26880000, 'Hendra Wijaya', '2027-03-14', '2027-01-18', 'Cuci rutin 3 bulan', ''],
+      ['ast-002', 'AST-KND-002', 'Truk Box Engkel Distribusi', 'Kendaraan Non Leasing > 2R', 'Isuzu NLR 55', 'B 9482 KXA', 'depo-jkt', 'Bay Armada 1', 1, 'Unit', 'Baik-Digunakan', 'Aktif', 'None', '2023-06-20', 365000000, 8, 50000000, 227187500, 'Hendra Wijaya', '2026-06-20', '2027-01-12', 'Pajak tahunan aktif', ''],
+      ['ast-003', 'AST-EL-003', 'Laptop Operasional Depo', 'Peralatan IT', 'Lenovo ThinkPad E14', 'PF4X9K2M', 'depo-sby', 'Ruang Admin', 6, 'Unit', 'Baik-Digunakan', 'Aktif', 'None', '2025-01-10', 72000000, 4, 0, 39000000, 'Fajar Nugroho', '2027-01-10', '', 'Stok operasional', ''],
+      ['ast-004', 'AST-GD-004', 'Hand Pallet Hydraulic 3 Ton', 'Prasarana dan Instalasi', 'Noblift AC30', 'NBL-24-4490', 'depo-bpn', 'Area Transit', 3, 'Unit', 'Baik - Jarang digunakan', 'Aktif', 'Perbaiki', '2024-06-18', 14400000, 5, 0, 8640000, 'Nadia Putri', '2026-06-18', '2027-01-09', 'Cek roda nilon', '']
     ];
     asetSheet.getRange(2, 1, assets.length, assets[0].length).setValues(assets);
   }
 
-  return { ok: true, message: 'Data contoh 8 depo & 4 aset berhasil dimuat.' };
+  return { ok: true, message: 'Data contoh DEPO & 4 aset berhasil dimuat.' };
 }

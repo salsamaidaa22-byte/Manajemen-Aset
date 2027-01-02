@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0E4D57" />
-  <title>Inventaris.Aset — 8 Depo</title>
+  <title>Inventaris.Aset — DEPO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -18,7 +18,7 @@
         <div class="brand-icon">AST</div>
         <div>
           <div class="brand-title">Inventaris.Aset</div>
-          <div class="brand-sub">8 Depo · GAS Edition</div>
+          <div class="brand-sub">DEPO · GAS Edition</div>
         </div>
         <button class="btn-icon mobile-close" onclick="toggleSidebar(false)">✕</button>
       </div>
@@ -35,7 +35,7 @@
         <button class="nav-item" data-view="losses" onclick="switchView('losses')">Kehilangan</button>
         <button class="nav-item" data-view="disposals" onclick="switchView('disposals')">Penghapusan</button>
         <div class="nav-group">Master & Sistem</div>
-        <button class="nav-item" data-view="depots" onclick="switchView('depots')">Master 8 depo</button>
+        <button class="nav-item" data-view="depots" onclick="switchView('depots')">Master DEPO</button>
         <button class="nav-item" data-view="activity" onclick="switchView('activity')">Riwayat aktivitas</button>
         <button class="nav-item" data-view="settings" onclick="switchView('settings')">Pengaturan & QR</button>
       </nav>
@@ -98,7 +98,16 @@
         <div class="grid-3">
           <label class="field">Kategori
             <select id="ast_category">
-              <option>AC</option><option>Kendaraan</option><option>Elektronik</option><option>Alat Gudang</option><option>Furnitur</option>
+              <option>AUC</option>
+              <option>LVA</option>
+              <option>LVA Eoy</option>
+              <option>Kendaraan Leasing</option>
+              <option>Kendaraan Non Leasing &gt; 2R</option>
+              <option>Kendaraan Non Leasing R2</option>
+              <option>Peralatan IT</option>
+              <option>Peralatan Kantor</option>
+              <option>Prasarana dan Instalasi</option>
+              <option>Tanah</option>
             </select>
           </label>
           <label class="field">Merek / Model<input id="ast_brand" placeholder="Daikin FTKC50" /></label>
@@ -113,16 +122,32 @@
           <label class="field">Jumlah<input id="ast_qty" type="number" min="1" value="1" required /></label>
           <label class="field">Satuan<input id="ast_unit" value="Unit" required /></label>
           <label class="field">Kondisi
-            <select id="ast_condition"><option>Baik</option><option>Perlu Servis</option><option>Rusak Ringan</option><option>Rusak Berat</option></select>
+            <select id="ast_condition">
+              <option>Baik-Digunakan</option>
+              <option>Baik - Jarang digunakan</option>
+              <option>Rusak-Perbaiki</option>
+              <option>Tidak Layak</option>
+            </select>
           </label>
           <label class="field">Status
             <select id="ast_status"><option>Aktif</option><option>Dalam Transfer</option><option>Perbaikan</option><option>Nonaktif</option></select>
           </label>
         </div>
-        <div class="grid-4">
+        <div class="grid-3">
+          <label class="field">Tindakan
+            <select id="ast_action">
+              <option>None</option>
+              <option>Perbaiki</option>
+              <option>Jual</option>
+              <option>Scraping</option>
+              <option>Mutasi</option>
+            </select>
+          </label>
           <label class="field">Tanggal Beli<input id="ast_pdate" type="date" /></label>
           <label class="field">Harga Beli (Rp)<input id="ast_value" type="number" min="0" value="0" /></label>
-          <label class="field">Umur (thn)<input id="ast_life" type="number" min="1" value="5" /></label>
+        </div>
+        <div class="grid-2">
+          <label class="field">Umur Ekonomis (thn)<input id="ast_life" type="number" min="1" value="5" /></label>
           <label class="field">Nilai Sisa (Rp)<input id="ast_salvage" type="number" min="0" value="0" /></label>
         </div>
         <label class="field">Catatan<textarea id="ast_notes" rows="2"></textarea></label>

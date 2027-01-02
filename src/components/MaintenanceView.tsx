@@ -47,8 +47,9 @@ function addDaysISO(days: number): string {
 
 function suggestServiceType(asset?: Asset): ServiceType {
   if (!asset) return 'Servis Rutin';
-  if (asset.category === 'AC') return 'Cuci AC';
-  if (asset.category === 'Kendaraan') return 'Servis Rutin';
+  const cat = String(asset.category).toLowerCase();
+  if (cat === 'ac') return 'Cuci AC';
+  if (cat.includes('kendaraan')) return 'Servis Rutin';
   return 'Inspeksi';
 }
 
@@ -65,6 +66,7 @@ export function MaintenanceView({
 }: MaintenanceViewProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [showModal, setShowModal] = useState(false);
+  const [selectedDepotId, setSelectedDepotId] = useState('all');
   const [assetId, setAssetId] = useState('');
   const [serviceType, setServiceType] = useState<ServiceType>('Cuci AC');
   const [scheduledDate, setScheduledDate] = useState(() => addDaysISO(7));
@@ -83,8 +85,14 @@ export function MaintenanceView({
     return assets.filter((a) => a.depotId === profile.assignedDepotId);
   }, [assets, isAdmin, profile.assignedDepotId]);
 
+  const modalAssets = useMemo(() => {
+    if (!selectedDepotId || selectedDepotId === 'all') return writableAssets;
+    return writableAssets.filter((a) => a.depotId === selectedDepotId);
+  }, [writableAssets, selectedDepotId]);
+
   useEffect(() => {
     if (!presetAsset || !canWrite) return;
+    setSelectedDepotId(presetAsset.depotId);
     setAssetId(presetAsset.id);
     setServiceType(suggestServiceType(presetAsset));
     setScheduledDate(presetAsset.nextServiceDate || addDaysISO(7));
@@ -126,7 +134,12 @@ export function MaintenanceView({
   );
 
   function openScheduleModal() {
-    const first = writableAssets[0];
+    const defaultDepot = isAdmin ? 'all' : profile.assignedDepotId;
+    const first =
+      defaultDepot === 'all'
+        ? writableAssets[0]
+        : writableAssets.find((a) => a.depotId === defaultDepot);
+    setSelectedDepotId(defaultDepot);
     setAssetId(first?.id || '');
     setServiceType(suggestServiceType(first));
     setScheduledDate(addDaysISO(7));
@@ -169,7 +182,7 @@ export function MaintenanceView({
       <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-slate-200 rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-slate-200 overflow-hidden">
         <div className="p-4">
           <p className="text-xs text-slate-500">Mendatang</p>
-          <p className="text-xl font-semibold font-mono tabular-nums text-[#0E4D57] mt-1">
+          <p className="text-xl font-semibold font-mono tabular-nums text-[#3730A3] mt-1">
             {counts.upcoming}
           </p>
         </div>
@@ -225,7 +238,7 @@ export function MaintenanceView({
             type="button"
             disabled={writableAssets.length === 0}
             onClick={openScheduleModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0E4D57] hover:bg-[#0A3A42] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#3730A3] hover:bg-[#312E81] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             Jadwalkan
@@ -234,155 +247,153 @@ export function MaintenanceView({
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-600">
-                <th className="py-3 px-4 whitespace-nowrap">Aset & Depo</th>
-                <th className="py-3 px-4 whitespace-nowrap">Jenis Pekerjaan</th>
-                <th className="py-3 px-4 whitespace-nowrap">Jadwal</th>
-                <th className="py-3 px-4 whitespace-nowrap">Vendor / Bengkel</th>
-                <th className="py-3 px-4 whitespace-nowrap text-right">Estimasi Biaya</th>
-                <th className="py-3 px-4 whitespace-nowrap">Status</th>
-                <th className="py-3 px-4 whitespace-nowrap text-right">Aksi</th>
+      <div className="overflow-x-auto px-1 pb-2">
+        <table className="glossy-bubble-table text-left">
+          <thead>
+            <tr className="glossy-bubble-head text-[11px] font-semibold uppercase tracking-wide text-indigo-900/75">
+              <th className="py-3 px-4 whitespace-nowrap">Aset & Depo</th>
+              <th className="py-3 px-4 whitespace-nowrap">Jenis Pekerjaan</th>
+              <th className="py-3 px-4 whitespace-nowrap">Jadwal</th>
+              <th className="py-3 px-4 whitespace-nowrap">Vendor / Bengkel</th>
+              <th className="py-3 px-4 whitespace-nowrap text-right">Estimasi Biaya</th>
+              <th className="py-3 px-4 whitespace-nowrap">Status</th>
+              <th className="py-3 px-4 whitespace-nowrap text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm">
+            {filtered.length === 0 ? (
+              <tr className="glossy-bubble-row">
+                <td colSpan={7} className="py-12 px-4 text-center text-slate-500">
+                  <Wrench className="w-6 h-6 text-indigo-300 mx-auto mb-2" />
+                  <p className="text-sm">Belum ada jadwal perawatan pada tab ini.</p>
+                  {canWrite && writableAssets.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={openScheduleModal}
+                      className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#3730A3] bg-[#E0E7FF] hover:bg-[#C7D2FE] rounded-xl cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Jadwalkan perawatan pertama
+                    </button>
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 px-4 text-center text-slate-500">
-                    <Wrench className="w-6 h-6 text-slate-300 mx-auto mb-2" />
-                    <p className="text-sm">Belum ada jadwal perawatan pada tab ini.</p>
-                    {canWrite && writableAssets.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={openScheduleModal}
-                        className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#0E4D57] bg-[#E6F0F2] hover:bg-[#d5e5e8] rounded-lg cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Jadwalkan perawatan pertama
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((log) => {
-                  const flag =
-                    log.status !== 'Selesai'
-                      ? isDateUpcomingOrOverdue(log.scheduledDate)
-                      : 'ok';
-                  const canEdit =
-                    isAdmin ||
-                    (profile.role === 'depot_manager' &&
-                      log.depotId === profile.assignedDepotId &&
-                      log.status !== 'Selesai');
-                  return (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 min-w-[200px]">
-                        <p className="font-medium text-slate-900">{log.assetName}</p>
-                        <p className="text-xs text-slate-500 font-mono">
-                          {log.assetCode} · {depotMap.get(log.depotId)?.city || log.depotId}
-                        </p>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-700 whitespace-nowrap">
-                        {log.serviceType}
-                        {log.notes && (
-                          <span className="block text-slate-400 truncate max-w-[190px]">
-                            {log.notes}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-xs font-mono tabular-nums whitespace-nowrap">
-                        <span
-                          className={
-                            flag === 'overdue'
-                              ? 'text-red-700 font-semibold'
-                              : flag === 'soon'
-                                ? 'text-amber-700 font-medium'
-                                : 'text-slate-700'
-                          }
-                        >
-                          {formatDateID(log.scheduledDate)}
+            ) : (
+              filtered.map((log) => {
+                const flag =
+                  log.status !== 'Selesai'
+                    ? isDateUpcomingOrOverdue(log.scheduledDate)
+                    : 'ok';
+                const canEdit =
+                  isAdmin ||
+                  (profile.role === 'depot_manager' &&
+                    log.depotId === profile.assignedDepotId &&
+                    log.status !== 'Selesai');
+                return (
+                  <tr key={log.id} className="glossy-bubble-row">
+                    <td className="py-3.5 px-4 min-w-[200px]">
+                      <p className="font-semibold text-slate-900">{log.assetName}</p>
+                      <p className="text-xs text-indigo-700/80 font-mono">
+                        {log.assetCode} · {depotMap.get(log.depotId)?.city || log.depotId}
+                      </p>
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-slate-700 whitespace-nowrap">
+                      {log.serviceType}
+                      {log.notes && (
+                        <span className="block text-slate-400 truncate max-w-[190px]">
+                          {log.notes}
                         </span>
-                        {flag === 'overdue' && (
-                          <span className="block text-[10px] font-sans text-red-600">
-                            Terlewat
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-700 whitespace-nowrap">
-                        {log.vendor || '—'}
-                      </td>
-                      <td className="py-3 px-4 text-xs font-mono tabular-nums text-slate-900 text-right whitespace-nowrap">
-                        {formatRupiah(log.estimatedCost)}
-                      </td>
-                      <td className="py-3 px-4 text-xs whitespace-nowrap">
-                        {canEdit ? (
-                          <select
-                            value={log.status}
-                            onChange={(e) =>
-                              onUpdateStatus(log.id, e.target.value as MaintenanceStatus)
-                            }
-                            className={`text-xs font-medium bg-transparent border border-slate-200 rounded-md px-2 py-1 ${maintenanceStatusTextClass(log.status)}`}
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs font-mono tabular-nums whitespace-nowrap">
+                      <span
+                        className={
+                          flag === 'overdue'
+                            ? 'text-red-700 font-semibold'
+                            : flag === 'soon'
+                              ? 'text-amber-700 font-medium'
+                              : 'text-slate-700'
+                        }
+                      >
+                        {formatDateID(log.scheduledDate)}
+                      </span>
+                      {flag === 'overdue' && (
+                        <span className="block text-[10px] font-sans text-red-600">
+                          Terlewat
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-slate-700 whitespace-nowrap">
+                      {log.vendor || '—'}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs font-mono tabular-nums text-indigo-950 font-medium text-right whitespace-nowrap">
+                      {formatRupiah(log.estimatedCost)}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                      {canEdit ? (
+                        <select
+                          value={log.status}
+                          onChange={(e) =>
+                            onUpdateStatus(log.id, e.target.value as MaintenanceStatus)
+                          }
+                          className={`text-xs font-medium bg-white/80 backdrop-blur-md border border-white/90 rounded-xl px-2.5 py-1 shadow-[inset_0_1px_2px_rgba(49,46,129,0.06)] ${maintenanceStatusTextClass(log.status)}`}
+                        >
+                          {MAINTENANCE_STATUSES.map((s) => (
+                            <option key={s} value={s} className="text-slate-900">
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span
+                          className={`font-medium ${maintenanceStatusTextClass(log.status)}`}
+                        >
+                          {log.status}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        {canEdit && log.status === 'Terjadwal' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateStatus(log.id, 'Proses')}
+                            title="Mulai kerjakan"
+                            className="glossy-action-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-amber-800 rounded-xl cursor-pointer"
                           >
-                            {MAINTENANCE_STATUSES.map((s) => (
-                              <option key={s} value={s} className="text-slate-900">
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span
-                            className={`font-medium ${maintenanceStatusTextClass(log.status)}`}
-                          >
-                            {log.status}
-                          </span>
+                            <Play className="w-3 h-3" />
+                            Mulai
+                          </button>
                         )}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          {canEdit && log.status === 'Terjadwal' && (
-                            <button
-                              type="button"
-                              onClick={() => onUpdateStatus(log.id, 'Proses')}
-                              title="Mulai kerjakan"
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-md cursor-pointer"
-                            >
-                              <Play className="w-3 h-3" />
-                              Mulai
-                            </button>
-                          )}
-                          {canEdit && log.status !== 'Selesai' && (
-                            <button
-                              type="button"
-                              onClick={() => onUpdateStatus(log.id, 'Selesai')}
-                              title="Tandai selesai"
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-md cursor-pointer"
-                            >
-                              <Check className="w-3 h-3" />
-                              Selesai
-                            </button>
-                          )}
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteLog(log.id)}
-                              title="Hapus jadwal"
-                              className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                        {canEdit && log.status !== 'Selesai' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateStatus(log.id, 'Selesai')}
+                            title="Tandai selesai"
+                            className="glossy-action-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-emerald-800 rounded-xl cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" />
+                            Selesai
+                          </button>
+                        )}
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteLog(log.id)}
+                            title="Hapus jadwal"
+                            className="glossy-action-btn p-1.5 text-slate-500 hover:text-red-700 rounded-xl cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
       </div>
 
       {/* + Jadwalkan Modal */}
@@ -391,7 +402,7 @@ export function MaintenanceView({
           <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[92vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#0E4D57]" />
+                <Calendar className="w-4 h-4 text-[#3730A3]" />
                 <h3 className="text-base font-semibold text-slate-900">
                   Jadwalkan Perawatan
                 </h3>
@@ -408,23 +419,62 @@ export function MaintenanceView({
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Depo</label>
+                <select
+                  value={selectedDepotId}
+                  disabled={!isAdmin}
+                  onChange={(e) => {
+                    const nextDepot = e.target.value;
+                    setSelectedDepotId(nextDepot);
+                    const nextList =
+                      nextDepot === 'all'
+                        ? writableAssets
+                        : writableAssets.filter((a) => a.depotId === nextDepot);
+                    const first = nextList[0];
+                    setAssetId(first?.id || '');
+                    if (first) setServiceType(suggestServiceType(first));
+                  }}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-50 disabled:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
+                >
+                  {isAdmin && (
+                    <option value="all">Semua DEPO ({writableAssets.length} aset)</option>
+                  )}
+                  {(isAdmin ? depots : depots.filter((d) => d.id === profile.assignedDepotId)).map(
+                    (d) => {
+                      const count = writableAssets.filter((a) => a.depotId === d.id).length;
+                      return (
+                        <option key={d.id} value={d.id}>
+                          {d.name} ({count} aset)
+                        </option>
+                      );
+                    },
+                  )}
+                </select>
+              </div>
+
+              <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Aset</label>
                 <select
                   required
+                  disabled={modalAssets.length === 0}
                   value={assetId}
                   onChange={(e) => {
                     const nextId = e.target.value;
                     setAssetId(nextId);
-                    const found = writableAssets.find((a) => a.id === nextId);
+                    const found = modalAssets.find((a) => a.id === nextId);
                     if (found) setServiceType(suggestServiceType(found));
                   }}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
                 >
-                  {writableAssets.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      [{depotMap.get(a.depotId)?.city || a.depotId}] {a.assetCode} — {a.name}
-                    </option>
-                  ))}
+                  {modalAssets.length === 0 ? (
+                    <option value="">Belum ada aset di depo ini</option>
+                  ) : (
+                    modalAssets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.assetCode} — {a.name} ({depotMap.get(a.depotId)?.name || a.depotId})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 
@@ -474,7 +524,7 @@ export function MaintenanceView({
                         key={s.label}
                         type="button"
                         onClick={() => setScheduledDate(addDaysISO(s.days))}
-                        className="px-2 py-0.5 text-[11px] font-medium text-[#0E4D57] bg-[#E6F0F2] hover:bg-[#d5e5e8] rounded cursor-pointer"
+                        className="px-2 py-0.5 text-[11px] font-medium text-[#3730A3] bg-[#E0E7FF] hover:bg-[#C7D2FE] rounded cursor-pointer"
                       >
                         {s.label}
                       </button>
@@ -486,7 +536,7 @@ export function MaintenanceView({
                   required
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
                 />
               </div>
 
@@ -501,7 +551,7 @@ export function MaintenanceView({
                     placeholder="Nama bengkel / teknisi AC"
                     value={vendor}
                     onChange={(e) => setVendor(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
                   />
                 </div>
                 <div>
@@ -513,7 +563,7 @@ export function MaintenanceView({
                     min={0}
                     value={estimatedCost}
                     onChange={(e) => setEstimatedCost(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
                   />
                 </div>
               </div>
@@ -528,7 +578,7 @@ export function MaintenanceView({
                   placeholder="Contoh: Cuci unit indoor/outdoor, cek freon, atau ganti oli mesin."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25"
                 />
               </div>
 
@@ -542,8 +592,8 @@ export function MaintenanceView({
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer disabled:opacity-60"
+                  disabled={saving || modalAssets.length === 0 || !assetId}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer disabled:opacity-60"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {saving ? 'Menyimpan...' : 'Simpan Jadwal'}

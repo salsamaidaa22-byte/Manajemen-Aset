@@ -3,28 +3,1148 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-brand: #0E4D57;
-  --color-brand-dark: #0A3A42;
-  --color-brand-hover: #0B4149;
-  --color-brand-soft: #E6F0F2;
+  --color-brand: #3730A3;
+  --color-brand-dark: #312E81;
+  --color-brand-hover: #4338CA;
+  --color-brand-soft: #E0E7FF;
+  --color-brand-accent: #2563EB;
   --color-amber-tag: #F59E0B;
-  --color-canvas: #F4F6F8;
+  --color-canvas: #EEF2FF;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+  body {
+    background-color: #eef2ff;
+    background-image:
+      radial-gradient(920px circle at 12% 8%, rgba(79, 70, 229, 0.20), transparent 58%),
+      radial-gradient(780px circle at 88% 12%, rgba(37, 99, 235, 0.18), transparent 56%),
+      radial-gradient(860px circle at 76% 92%, rgba(99, 102, 241, 0.16), transparent 58%),
+      radial-gradient(640px circle at 18% 82%, rgba(56, 189, 248, 0.13), transparent 55%),
+      linear-gradient(135deg, #eef2ff 0%, #e6ecff 45%, #f4f7ff 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 }
 
+/* ==================== Ambient Liquid Mesh Orbs ==================== */
+@keyframes liquidFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -22px, 0) scale(1.06);
+  }
+}
+
+@keyframes liquidFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 26px, 0) scale(1.05);
+  }
+}
+
+@keyframes liquidSheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.liquid-orb-a {
+  animation: liquidFloatA 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.liquid-orb-b {
+  animation: liquidFloatB 20s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ==================== Glassmorphism & Liquid Glass Surfaces ==================== */
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(241, 245, 255, 0.60) 100%
+  );
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(67, 56, 202, 0.06),
+    0 12px 32px -12px rgba(49, 46, 129, 0.14),
+    0 2px 6px rgba(49, 46, 129, 0.04);
+}
+
+.liquid-glass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(224, 231, 255, 0.42) 52%,
+    rgba(255, 255, 255, 0.66) 100%
+  );
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1.5px rgba(55, 48, 163, 0.10),
+    0 18px 42px -18px rgba(49, 46, 129, 0.22),
+    0 4px 12px rgba(37, 99, 235, 0.06);
+}
+
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.36),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.liquid-glass:hover::after {
+  opacity: 1;
+  animation: liquidSheen 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.liquid-glass-dark {
+  background: linear-gradient(
+    165deg,
+    rgba(24, 22, 68, 0.92) 0%,
+    rgba(49, 46, 129, 0.88) 54%,
+    rgba(30, 58, 138, 0.86) 100%
+  );
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border-right: 1px solid rgba(199, 210, 254, 0.22);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    10px 0 36px -14px rgba(30, 27, 75, 0.38);
+}
+
+.liquid-header {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(238, 242, 255, 0.62) 50%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+  backdrop-filter: blur(20px) saturate(185%);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 -1px 0 rgba(79, 70, 229, 0.08);
+  transition: background-color 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.liquid-header.is-scrolled {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(238, 242, 255, 0.80) 50%,
+    rgba(255, 255, 255, 0.86) 100%
+  );
+  border-bottom-color: rgba(129, 140, 248, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 28px -12px rgba(49, 46, 129, 0.22);
+}
+
+.liquid-btn {
+  background: linear-gradient(135deg, #4338ca 0%, #3730a3 52%, #2563eb 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 8px 20px -6px rgba(55, 48, 163, 0.45);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.liquid-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 12px 24px -8px rgba(37, 99, 235, 0.50);
+}
+
+.liquid-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* ==================== Spotlight Card (Cursor-Tracking Radial Glow) ==================== */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-opacity: 0;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-opacity);
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: radial-gradient(
+    420px circle at var(--spot-x) var(--spot-y),
+    rgba(79, 70, 229, 0.16),
+    rgba(37, 99, 235, 0.08) 38%,
+    transparent 68%
+  );
+  z-index: 1;
+}
+
+.spotlight-card:hover {
+  --spot-opacity: 1;
+}
+
+.spotlight-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Soft translucent sheen on content cards inside workspace */
+main .bg-white {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+}
+
+main input.bg-white,
+main select.bg-white,
+main textarea.bg-white {
+  background-color: rgba(255, 255, 255, 0.88);
+}
+
+/* ==================== Scroll Reveal ==================== */
+.scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.988);
+  transition:
+    opacity 540ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 540ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.scroll-reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.reveal-delay-1 { transition-delay: 50ms; }
+.reveal-delay-2 { transition-delay: 100ms; }
+.reveal-delay-3 { transition-delay: 150ms; }
+.reveal-delay-4 { transition-delay: 200ms; }
+.reveal-delay-5 { transition-delay: 250ms; }
+
+/* ==================== Fly-to-Card Bounce Target ==================== */
+@keyframes flyTargetPulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.48);
+  }
+  40% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 10px rgba(79, 70, 229, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(79, 70, 229, 0);
+  }
+}
+
+.fly-target-pulse {
+  animation: flyTargetPulse 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==================== Scroll-Driven Effects ==================== */
+:root {
+  --scroll-p: 0;
+  --scroll-y: 0px;
+}
+
+.scroll-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  transform-origin: 0% 50%;
+  transform: scaleX(var(--scroll-p, 0));
+  background: linear-gradient(90deg, #3730a3 0%, #4f46e5 45%, #2563eb 78%, #38bdf8 100%);
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.55);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.scroll-parallax-slow {
+  transform: translate3d(0, calc(var(--scroll-y, 0px) * -0.09), 0);
+  will-change: transform;
+}
+
+.scroll-parallax-mid {
+  transform: translate3d(0, calc(var(--scroll-y, 0px) * -0.16), 0);
+  will-change: transform;
+}
+
+.scroll-parallax-rev {
+  transform: translate3d(0, calc(var(--scroll-y, 0px) * 0.11), 0);
+  will-change: transform;
+}
+
+/* Native CSS Scroll-Driven Animation for cards entering viewport */
+@keyframes scrollDrivenRise {
+  from {
+    opacity: 0.72;
+    transform: translate3d(0, 24px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .scroll-driven-card {
+    animation: scrollDrivenRise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 24%;
+    will-change: transform, opacity;
+  }
+}
+
+/* Scroll-linked subtle header brand compression */
+.liquid-header-title {
+  transform-origin: left center;
+  transform: scale(calc(1 - min(var(--scroll-p, 0), 0.18) * 0.25));
+  transition: color 180ms ease;
+  will-change: transform;
+}
+
+/* ==================== Glossy Bubble Table (All Tables) ==================== */
+.glossy-bubble-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 10px;
+}
+
+.glossy-bubble-table-compact {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+}
+
+.glossy-bubble-head th {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(224, 231, 255, 0.72) 100%
+  );
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border-top: 1px solid rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid rgba(129, 140, 248, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glossy-bubble-head th:first-child {
+  border-left: 1px solid rgba(255, 255, 255, 0.9);
+  border-top-left-radius: 18px;
+  border-bottom-left-radius: 18px;
+}
+
+.glossy-bubble-head th:last-child {
+  border-right: 1px solid rgba(255, 255, 255, 0.9);
+  border-top-right-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+
+.glossy-bubble-row td {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(238, 242, 255, 0.68) 48%,
+    rgba(255, 255, 255, 0.82) 100%
+  );
+  backdrop-filter: blur(20px) saturate(190%);
+  -webkit-backdrop-filter: blur(20px) saturate(190%);
+  border-top: 1px solid rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid rgba(99, 102, 241, 0.16);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 6px rgba(79, 70, 229, 0.06),
+    0 10px 24px -14px rgba(49, 46, 129, 0.26),
+    0 2px 6px rgba(37, 99, 235, 0.05);
+  transition:
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 190ms ease;
+}
+
+.glossy-bubble-row td:first-child {
+  border-left: 1px solid rgba(255, 255, 255, 0.94);
+  border-top-left-radius: 22px;
+  border-bottom-left-radius: 22px;
+}
+
+.glossy-bubble-row td:last-child {
+  border-right: 1px solid rgba(255, 255, 255, 0.94);
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+
+.glossy-bubble-row:hover td {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(224, 231, 255, 0.78) 52%,
+    rgba(244, 247, 255, 0.92) 100%
+  );
+  border-top-color: #ffffff;
+  border-bottom-color: rgba(79, 70, 229, 0.32);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -2px 8px rgba(79, 70, 229, 0.10),
+    0 16px 32px -14px rgba(55, 48, 163, 0.36),
+    0 4px 12px rgba(37, 99, 235, 0.10);
+  transform: translateY(-2px);
+}
+
+.glossy-bubble-row:hover td:first-child {
+  border-left-color: rgba(165, 180, 252, 0.85);
+}
+
+.glossy-bubble-row:hover td:last-child {
+  border-right-color: rgba(165, 180, 252, 0.85);
+}
+
+.glossy-bubble-total-row td {
+  background: linear-gradient(
+    180deg,
+    rgba(224, 231, 255, 0.92) 0%,
+    rgba(199, 210, 254, 0.78) 55%,
+    rgba(224, 231, 255, 0.90) 100%
+  );
+  backdrop-filter: blur(20px) saturate(190%);
+  -webkit-backdrop-filter: blur(20px) saturate(190%);
+  border-top: 1px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(67, 56, 202, 0.28);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 6px rgba(55, 48, 163, 0.12),
+    0 10px 24px -14px rgba(49, 46, 129, 0.32);
+}
+
+.glossy-bubble-total-row td:first-child {
+  border-left: 1px solid rgba(255, 255, 255, 0.92);
+  border-top-left-radius: 22px;
+  border-bottom-left-radius: 22px;
+}
+
+.glossy-bubble-total-row td:last-child {
+  border-right: 1px solid rgba(255, 255, 255, 0.92);
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+
+.glossy-thumb {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.9),
+    0 4px 12px -4px rgba(49, 46, 129, 0.28);
+}
+
+.glossy-action-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(224, 231, 255, 0.55) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 3px 8px -3px rgba(49, 46, 129, 0.22);
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.glossy-action-btn:hover {
+  transform: translateY(-1px) scale(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 6px 14px -4px rgba(67, 56, 202, 0.35);
+}
+
+/* ==================== 3D Glossmorphism Prism Login (Indigo, Emerald, Obsidian) ==================== */
+@keyframes prismFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotateX(18deg) rotateY(-22deg) rotateZ(8deg);
+  }
+  50% {
+    transform: translate3d(18px, -24px, 32px) rotateX(28deg) rotateY(-6deg) rotateZ(16deg);
+  }
+}
+
+@keyframes prismFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotateX(-16deg) rotateY(24deg) rotateZ(-12deg);
+  }
+  50% {
+    transform: translate3d(-20px, 22px, 26px) rotateX(-4deg) rotateY(38deg) rotateZ(-2deg);
+  }
+}
+
+@keyframes prismBeamDrift {
+  0%, 100% {
+    opacity: 0.36;
+    transform: rotate(-28deg) translate3d(-4%, 0, 0);
+  }
+  50% {
+    opacity: 0.58;
+    transform: rotate(-28deg) translate3d(4%, -2%, 0);
+  }
+}
+
+@keyframes prismBorderShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.prism-scene {
+  background-color: #03050a;
+  background-image:
+    radial-gradient(880px circle at 16% 18%, rgba(79, 70, 229, 0.38), transparent 56%),
+    radial-gradient(760px circle at 84% 22%, rgba(16, 185, 129, 0.28), transparent 52%),
+    radial-gradient(840px circle at 76% 86%, rgba(67, 56, 202, 0.30), transparent 58%),
+    radial-gradient(640px circle at 22% 84%, rgba(5, 150, 105, 0.22), transparent 54%),
+    linear-gradient(150deg, #020308 0%, #070b18 45%, #031012 78%, #020307 100%);
+}
+
+.prism-grid {
+  background-image:
+    linear-gradient(to right, rgba(99, 102, 241, 0.10) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.08) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%);
+  transform: perspective(900px) rotateX(48deg) scale(1.45) translateY(-6%);
+  transform-origin: center center;
+}
+
+.prism-beam {
+  animation: prismBeamDrift 11s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.prism-shard-a {
+  clip-path: polygon(50% 0%, 100% 38%, 78% 100%, 18% 88%, 0% 32%);
+  background: linear-gradient(
+    145deg,
+    rgba(99, 102, 241, 0.42) 0%,
+    rgba(16, 185, 129, 0.24) 55%,
+    rgba(5, 7, 14, 0.65) 100%
+  );
+  border: 1px solid rgba(165, 180, 252, 0.35);
+  box-shadow:
+    inset 0 1px 18px rgba(255, 255, 255, 0.22),
+    0 24px 60px -18px rgba(79, 70, 229, 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: prismFloatA 13s ease-in-out infinite;
+  will-change: transform;
+}
+
+.prism-shard-b {
+  clip-path: polygon(18% 0%, 100% 18%, 82% 100%, 0% 72%);
+  background: linear-gradient(
+    160deg,
+    rgba(52, 211, 153, 0.34) 0%,
+    rgba(55, 48, 163, 0.30) 56%,
+    rgba(3, 5, 10, 0.72) 100%
+  );
+  border: 1px solid rgba(110, 231, 183, 0.32);
+  box-shadow:
+    inset 0 1px 18px rgba(255, 255, 255, 0.20),
+    0 24px 60px -18px rgba(16, 185, 129, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: prismFloatB 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.prism-shard-c {
+  clip-path: polygon(50% 0%, 96% 50%, 50% 100%, 4% 50%);
+  background: linear-gradient(
+    135deg,
+    rgba(129, 140, 248, 0.32) 0%,
+    rgba(5, 8, 16, 0.78) 52%,
+    rgba(16, 185, 129, 0.30) 100%
+  );
+  box-shadow: 0 18px 46px -14px rgba(16, 185, 129, 0.38);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: prismFloatA 17s ease-in-out infinite reverse;
+  will-change: transform;
+}
+
+.prism-card-wrap {
+  perspective: 1400px;
+}
+
+.prism-card-frame {
+  padding: 1.5px;
+  border-radius: 28px;
+  background: linear-gradient(
+    125deg,
+    rgba(129, 140, 248, 0.85) 0%,
+    rgba(16, 185, 129, 0.78) 28%,
+    rgba(15, 23, 42, 0.45) 50%,
+    rgba(99, 102, 241, 0.82) 74%,
+    rgba(52, 211, 153, 0.85) 100%
+  );
+  background-size: 240% 240%;
+  animation: prismBorderShift 9s ease infinite;
+  box-shadow:
+    0 34px 90px -24px rgba(0, 0, 0, 0.88),
+    0 0 60px -18px rgba(79, 70, 229, 0.48),
+    0 0 46px -20px rgba(16, 185, 129, 0.36);
+  transform-style: preserve-3d;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.prism-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26.5px;
+  background: linear-gradient(
+    158deg,
+    rgba(15, 20, 42, 0.88) 0%,
+    rgba(5, 8, 18, 0.92) 52%,
+    rgba(4, 24, 22, 0.88) 100%
+  );
+  backdrop-filter: blur(30px) saturate(195%);
+  -webkit-backdrop-filter: blur(30px) saturate(195%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(16, 185, 129, 0.16);
+}
+
+.prism-card-glare {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.prism-card:hover .prism-card-glare {
+  opacity: 1;
+}
+
+.prism-input {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.72) 0%,
+    rgba(7, 11, 23, 0.84) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #f8fafc;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.38);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.prism-input::placeholder {
+  color: rgba(148, 163, 184, 0.56);
+}
+
+.prism-input:focus {
+  outline: none;
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.36),
+    0 0 0 3px rgba(16, 185, 129, 0.16),
+    0 0 18px -4px rgba(79, 70, 229, 0.45);
+}
+
+.prism-btn-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(115deg, #4338ca 0%, #3730a3 36%, #059669 86%, #10b981 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    0 14px 32px -10px rgba(16, 185, 129, 0.48),
+    0 6px 18px -8px rgba(79, 70, 229, 0.55);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.prism-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 18px 36px -10px rgba(16, 185, 129, 0.60),
+    0 8px 22px -8px rgba(99, 102, 241, 0.62);
+}
+
+.prism-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.prism-btn-google {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(15, 23, 42, 0.68) 100%
+  );
+  border: 1px solid rgba(199, 210, 254, 0.26);
+  color: #f1f5f9;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 10px 24px -12px rgba(0, 0, 0, 0.72);
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.prism-btn-google:hover:not(:disabled) {
+  border-color: rgba(110, 231, 183, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(30, 41, 59, 0.78) 100%
+  );
+  transform: translateY(-1px);
+}
+
+/* ==================== 3D Prism Indigo + Obsidian (Pending Approval Page) ==================== */
+.prism-scene-indigo {
+  background-color: #03040a;
+  background-image:
+    radial-gradient(920px circle at 18% 16%, rgba(79, 70, 229, 0.44), transparent 56%),
+    radial-gradient(760px circle at 84% 24%, rgba(67, 56, 202, 0.36), transparent 54%),
+    radial-gradient(840px circle at 72% 86%, rgba(99, 102, 241, 0.28), transparent 58%),
+    radial-gradient(620px circle at 22% 86%, rgba(49, 46, 129, 0.38), transparent 54%),
+    linear-gradient(155deg, #020308 0%, #070918 46%, #050612 78%, #020206 100%);
+}
+
+.prism-grid-indigo {
+  background-image:
+    linear-gradient(to right, rgba(129, 140, 248, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(79, 70, 229, 0.10) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 32%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 32%, transparent 100%);
+  transform: perspective(900px) rotateX(48deg) scale(1.45) translateY(-6%);
+  transform-origin: center center;
+}
+
+.prism-shard-indigo-a {
+  clip-path: polygon(50% 0%, 100% 38%, 78% 100%, 18% 88%, 0% 32%);
+  background: linear-gradient(
+    145deg,
+    rgba(129, 140, 248, 0.44) 0%,
+    rgba(55, 48, 163, 0.34) 55%,
+    rgba(3, 4, 10, 0.78) 100%
+  );
+  border: 1px solid rgba(165, 180, 252, 0.38);
+  box-shadow:
+    inset 0 1px 18px rgba(255, 255, 255, 0.24),
+    0 24px 60px -18px rgba(79, 70, 229, 0.62);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: prismFloatA 13s ease-in-out infinite;
+  will-change: transform;
+}
+
+.prism-shard-indigo-b {
+  clip-path: polygon(18% 0%, 100% 18%, 82% 100%, 0% 72%);
+  background: linear-gradient(
+    160deg,
+    rgba(99, 102, 241, 0.38) 0%,
+    rgba(30, 27, 75, 0.48) 58%,
+    rgba(2, 3, 8, 0.84) 100%
+  );
+  border: 1px solid rgba(129, 140, 248, 0.34);
+  box-shadow:
+    inset 0 1px 18px rgba(255, 255, 255, 0.20),
+    0 24px 60px -18px rgba(67, 56, 202, 0.56);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: prismFloatB 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.prism-card-frame-indigo {
+  padding: 1.5px;
+  border-radius: 28px;
+  background: linear-gradient(
+    125deg,
+    rgba(165, 180, 252, 0.88) 0%,
+    rgba(79, 70, 229, 0.80) 30%,
+    rgba(15, 23, 42, 0.52) 52%,
+    rgba(99, 102, 241, 0.86) 76%,
+    rgba(199, 210, 254, 0.78) 100%
+  );
+  background-size: 240% 240%;
+  animation: prismBorderShift 9s ease infinite;
+  box-shadow:
+    0 34px 90px -24px rgba(0, 0, 0, 0.92),
+    0 0 64px -18px rgba(79, 70, 229, 0.56),
+    0 0 36px -18px rgba(129, 140, 248, 0.36);
+  transform-style: preserve-3d;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.prism-card-indigo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26.5px;
+  background: linear-gradient(
+    158deg,
+    rgba(24, 24, 58, 0.88) 0%,
+    rgba(7, 9, 22, 0.94) 54%,
+    rgba(14, 16, 40, 0.90) 100%
+  );
+  backdrop-filter: blur(30px) saturate(195%);
+  -webkit-backdrop-filter: blur(30px) saturate(195%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(129, 140, 248, 0.22);
+}
+
+.prism-btn-indigo {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(115deg, #4f46e5 0%, #3730a3 52%, #1e1b4b 100%);
+  color: #ffffff;
+  border: 1px solid rgba(199, 210, 254, 0.34);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    0 14px 30px -10px rgba(79, 70, 229, 0.62);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.prism-btn-indigo:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 18px 36px -10px rgba(99, 102, 241, 0.72);
+}
+
+/* ==================== Cute Waiting Mascot & Confetti Animations ==================== */
+@keyframes mascotWaitBob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-2deg);
+  }
+  25% {
+    transform: translate3d(-2px, -4px, 0) rotate(1.5deg);
+  }
+  50% {
+    transform: translate3d(0, -1px, 0) rotate(2.5deg);
+  }
+  75% {
+    transform: translate3d(2px, -5px, 0) rotate(-1.5deg);
+  }
+}
+
+@keyframes mascotHatSway {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-5deg) translateY(-1.5px);
+  }
+}
+
+@keyframes mascotBlink {
+  0%, 44%, 48%, 92%, 96%, 100% {
+    transform: scaleY(1);
+  }
+  46%, 94% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes mascotWhistleMouth {
+  0%, 100% {
+    transform: scale(1) translateX(0);
+  }
+  50% {
+    transform: scale(0.86, 1.12) translateX(1.5px);
+  }
+}
+
+@keyframes mascotNoteFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.6) rotate(-10deg);
+  }
+  22% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(28px, -38px, 0) scale(1.12) rotate(18deg);
+  }
+}
+
+@keyframes mascotJumpCelebrate {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+  14% {
+    transform: translate3d(0, 8px, 0) scale(1.14, 0.84);
+  }
+  42% {
+    transform: translate3d(0, -72px, 0) scale(0.90, 1.14) rotate(-5deg);
+  }
+  58% {
+    transform: translate3d(0, -52px, 0) scale(0.98, 1.05) rotate(5deg);
+  }
+  76% {
+    transform: translate3d(0, 6px, 0) scale(1.10, 0.90);
+  }
+  88% {
+    transform: translate3d(0, -22px, 0) scale(0.96, 1.06);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1, 1);
+  }
+}
+
+@keyframes mascotHatJump {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  40% {
+    transform: translateY(-18px) rotate(-14deg);
+  }
+  75% {
+    transform: translateY(0) rotate(5deg);
+  }
+}
+
+@keyframes mascotShadowJump {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  44% {
+    transform: scale(0.45);
+    opacity: 0.22;
+  }
+  76% {
+    transform: scale(1.10);
+    opacity: 0.85;
+  }
+}
+
+@keyframes mascotConfettiBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.35);
+  }
+  14% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(var(--cx, 0px), var(--cy, -150px), 0) rotate(var(--cr, 280deg)) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--cx, 0px) * 1.24), calc(var(--cy, -150px) + 84px), 0)
+      rotate(calc(var(--cr, 280deg) + 140deg)) scale(0.68);
+  }
+}
+
+@keyframes mascotAnimeBurst {
+  0% {
+    transform: scale(0.76) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.08) rotate(14deg);
+    opacity: 0.92;
+  }
+  100% {
+    transform: scale(0.76) rotate(28deg);
+    opacity: 0.45;
+  }
+}
+
+@keyframes mascotSparkle {
+  0%, 100% {
+    transform: scale(0.55) rotate(-10deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.18) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+.mascot-wait-bob {
+  animation: mascotWaitBob 2.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.mascot-hat-sway {
+  animation: mascotHatSway 2.9s ease-in-out infinite;
+}
+
+.mascot-blink {
+  animation: mascotBlink 4.6s ease-in-out infinite;
+}
+
+.mascot-whistle-mouth {
+  animation: mascotWhistleMouth 1.45s ease-in-out infinite;
+}
+
+.mascot-note-1 {
+  animation: mascotNoteFloat 2.4s ease-out infinite;
+}
+
+.mascot-note-2 {
+  animation: mascotNoteFloat 2.4s ease-out 0.8s infinite;
+}
+
+.mascot-note-3 {
+  animation: mascotNoteFloat 2.4s ease-out 1.55s infinite;
+}
+
+.mascot-jump-celebrate {
+  animation: mascotJumpCelebrate 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.mascot-hat-jump {
+  animation: mascotHatJump 1.15s ease-in-out infinite;
+}
+
+.mascot-shadow-jump {
+  animation: mascotShadowJump 1.15s ease-in-out infinite;
+}
+
+.mascot-sad-droop {
+  transform: translateY(4px) rotate(-3deg);
+  filter: saturate(0.82);
+}
+
+.mascot-confetti-piece {
+  animation: mascotConfettiBurst 1.65s cubic-bezier(0.16, 0.84, 0.44, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.mascot-anime-burst {
+  animation: mascotAnimeBurst 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.mascot-sparkle {
+  animation: mascotSparkle 1.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* ==================== Accessibility: Reduced Motion ==================== */
+@media (prefers-reduced-motion: reduce) {
+  .liquid-orb-a,
+  .liquid-orb-b,
+  .liquid-glass::after,
+  .fly-target-pulse,
+  .scroll-driven-card,
+  .prism-shard-a,
+  .prism-shard-b,
+  .prism-shard-c,
+  .prism-shard-indigo-a,
+  .prism-shard-indigo-b,
+  .prism-beam,
+  .prism-card-frame,
+  .prism-card-frame-indigo,
+  .mascot-wait-bob,
+  .mascot-hat-sway,
+  .mascot-blink,
+  .mascot-whistle-mouth,
+  .mascot-note-1,
+  .mascot-note-2,
+  .mascot-note-3,
+  .mascot-jump-celebrate,
+  .mascot-hat-jump,
+  .mascot-shadow-jump,
+  .mascot-confetti-piece,
+  .mascot-anime-burst,
+  .mascot-sparkle {
+    animation: none !important;
+  }
+  .scroll-parallax-slow,
+  .scroll-parallax-mid,
+  .scroll-parallax-rev,
+  .liquid-header-title,
+  .prism-card-frame,
+  .prism-card-frame-indigo {
+    transform: none !important;
+  }
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .scroll-progress-bar {
+    display: none;
+  }
+}
+
 @media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
   .no-print {
     display: none !important;
   }
   .print-only {
     display: block !important;
+  }
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

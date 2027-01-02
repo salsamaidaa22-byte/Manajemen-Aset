@@ -166,7 +166,7 @@ function doGet(e) {
   // Default: tampilkan Web App UI (Index.html)
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('Inventaris.Aset — 8 Depo')
+    .setTitle('Inventaris.Aset — DEPO')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

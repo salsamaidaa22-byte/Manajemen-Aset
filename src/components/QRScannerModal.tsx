@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QrCode, Search, X } from 'lucide-react';
 import type { Asset, Depot } from '../types';
+import { parseAssetCodeFromQr } from '../lib/format';
 
 interface QRScannerModalProps {
   open: boolean;
@@ -8,15 +9,6 @@ interface QRScannerModalProps {
   depots: Depot[];
   onClose: () => void;
   onSelectAsset: (asset: Asset) => void;
-}
-
-function extractAssetCode(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.toUpperCase().startsWith('DEPOASET|')) {
-    const parts = trimmed.split('|');
-    return (parts[1] || '').trim().toUpperCase();
-  }
-  return trimmed.toUpperCase();
 }
 
 export function QRScannerModal({
@@ -41,7 +33,7 @@ export function QRScannerModal({
   const depotMap = useMemo(() => new Map(depots.map((d) => [d.id, d])), [depots]);
 
   const suggestions = useMemo(() => {
-    const q = extractAssetCode(input).toLowerCase();
+    const q = parseAssetCodeFromQr(input).toLowerCase();
     if (!q) return assets.slice(0, 6);
     return assets
       .filter(
@@ -57,7 +49,7 @@ export function QRScannerModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const code = extractAssetCode(input);
+    const code = parseAssetCodeFromQr(input);
     if (!code) return;
     const match = assets.find(
       (a) =>
@@ -74,7 +66,7 @@ export function QRScannerModal({
       onClose();
       return;
     }
-    setError(`Kode "${code}" tidak ditemukan di daftar inventaris 8 depo.`);
+    setError(`Kode "${code}" tidak ditemukan di daftar inventaris DEPO.`);
   }
 
   return (
@@ -82,7 +74,7 @@ export function QRScannerModal({
       <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <QrCode className="w-4 h-4 text-[#0E4D57]" />
+            <QrCode className="w-4 h-4 text-[#3730A3]" />
             <h3 className="text-sm font-semibold text-slate-900">Pindai / Cari Kode QR Aset</h3>
           </div>
           <button
@@ -112,7 +104,7 @@ export function QRScannerModal({
                 setError('');
               }}
               placeholder="DEPOASET|AST-AC-001|... atau ketik kode"
-              className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#0E4D57]/25 focus:border-[#0E4D57]"
+              className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#3730A3]/25 focus:border-[#3730A3]"
             />
           </div>
 
@@ -134,7 +126,7 @@ export function QRScannerModal({
                     onSelectAsset(a);
                     onClose();
                   }}
-                  className="w-full px-3.5 py-2.5 text-left hover:bg-[#E6F0F2]/50 transition-colors cursor-pointer flex items-center justify-between gap-3"
+                  className="w-full px-3.5 py-2.5 text-left hover:bg-[#E0E7FF]/50 transition-colors cursor-pointer flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-900 truncate">{a.name}</p>
@@ -142,7 +134,7 @@ export function QRScannerModal({
                       {a.assetCode} · {depotMap.get(a.depotId)?.city || a.depotId}
                     </p>
                   </div>
-                  <span className="text-[11px] font-medium text-[#0E4D57] shrink-0">Buka</span>
+                  <span className="text-[11px] font-medium text-[#3730A3] shrink-0">Buka</span>
                 </button>
               ))
             )}
@@ -158,7 +150,7 @@ export function QRScannerModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-medium text-white bg-[#0E4D57] hover:bg-[#0A3A42] rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-white bg-[#3730A3] hover:bg-[#312E81] rounded-lg cursor-pointer"
             >
               Cari & Buka Aset
             </button>

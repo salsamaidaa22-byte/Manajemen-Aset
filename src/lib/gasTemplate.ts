@@ -23,7 +23,7 @@ export const GAS_WEBAPP_FILES: GasBundleFile[] = [
     gasName: 'Setup',
     gasType: 'Script (.gs)',
     title: '1. Setup Instalasi Database',
-    description: 'Membuat otomatis 11 tab Google Sheets berwarna + menu cepat + data contoh 8 depo.',
+    description: 'Membuat otomatis 11 tab Google Sheets berwarna + menu cepat + data contoh DEPO.',
     code: gasSetupSource,
   },
   {
@@ -50,7 +50,7 @@ export const GAS_WEBAPP_FILES: GasBundleFile[] = [
     gasName: 'Stylesheet',
     gasType: 'HTML (.html)',
     title: '4. Styling & Thermal Print CSS',
-    description: 'Desain modern deep teal #0E4D57, responsif HP/desktop, serta @media print stiker thermal 50mm x 30mm.',
+    description: 'Desain modern biru indigo #3730A3, responsif HP/desktop, serta @media print stiker thermal 50mm x 30mm.',
     code: gasStylesSource,
   },
   {

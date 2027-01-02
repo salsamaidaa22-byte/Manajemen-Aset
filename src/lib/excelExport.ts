@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { Asset, Depot, MaintenanceLog, Transfer } from '../types';
+import { extractPicFromNotes } from './format';
 import {
   calculateBookValue,
   type ActivityLog,
@@ -54,7 +55,8 @@ export function exportFullExcelWorkbook(bundle: FullExportBundle): void {
       Satuan: a.unit,
       Kondisi: a.condition,
       Status: a.status,
-      'Penanggung Jawab': meta?.picName || '—',
+      Tindakan: meta?.action || 'None',
+      'Penanggung Jawab': meta?.picName || extractPicFromNotes(a.notes) || '—',
       'Tanggal Perolehan': a.purchaseDate,
       'Harga Perolehan (Rp)': a.purchaseValue,
       'Umur Ekonomis (Thn)': dep.usefulLifeYears,
@@ -155,6 +157,10 @@ export function exportFullExcelWorkbook(bundle: FullExportBundle): void {
     Dicek: o.totalChecked,
     Ditemukan: o.foundCount,
     'Tidak Ada': o.missingCount,
+    'Rincian Kondisi': o.items
+      .filter((i) => i.result === 'Ada' && i.condition)
+      .map((i) => `${i.assetCode}: ${i.condition}`)
+      .join('; ') || '—',
     Catatan: o.notes,
   }));
 
@@ -198,10 +204,10 @@ export function exportFullExcelWorkbook(bundle: FullExportBundle): void {
   };
 
   append('Ringkasan', summaryRows);
-  append('8 Depo', depotRows);
+  append('DEPO', depotRows);
   append('Daftar Aset', assetRows);
   append('Nilai & Penyusutan', depRows);
-  append('Mutasi 8 Depo', transferRows);
+  append('Mutasi DEPO', transferRows);
   append('Peminjaman', loanRows);
   append('Perawatan', maintRows);
   append('Opname', opnameRows);
@@ -209,7 +215,7 @@ export function exportFullExcelWorkbook(bundle: FullExportBundle): void {
   append('Kehilangan', lossRows);
   append('Penghapusan', disposalRows);
 
-  XLSX.writeFile(wb, `Laporan-DepoAset-8-Depo-${stamp}.xlsx`);
+  XLSX.writeFile(wb, `Laporan-DepoAset-DEPO-${stamp}.xlsx`);
 }
 
 export function exportSingleSheetExcel(
